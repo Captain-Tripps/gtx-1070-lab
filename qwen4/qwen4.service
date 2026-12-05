@@ -1,0 +1,29 @@
+# Qwen4-35B-A3B engine service (UD-IQ3_XXS + MTP drafter) on dual GTX 1070.
+#
+#   cp qwen4.service ~/.config/systemd/user/ && edit paths below
+#   systemctl --user daemon-reload && systemctl --user enable --now qwen4
+#   sudo loginctl enable-linger "$USER"      # once: start user services at boot without a login
+#
+# Logs: journalctl --user -u qwen4 -f.
+# --host 0.0.0.0 only if other machines should reach it; the API key is enforced either way.
+[Unit]
+Description=Qwen4-35B-A3B engine service (UD-IQ3_XXS + MTP drafter)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=<strata-install>
+ExecStart=/usr/bin/python3 serve/server.py --engine strata \
+  --config <model-dir>/run-qwen4-iq3xxs.json \
+  --host 127.0.0.1 --port 8080 --parallel 1 --api-key <your-key>
+Restart=on-failure
+RestartSec=20
+TimeoutStartSec=600
+TimeoutStopSec=60
+Environment=PYTHONUNBUFFERED=1
+# PLE table lock measured up to 6% faster decode; default RLIMIT_MEMLOCK is too low
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=default.target

@@ -7,6 +7,11 @@ This is a public log of running **Qwen3.8-Flash-Next**, a 125B-parameter MoE, on
 [Strata](https://github.com/Niko1221/Strata) engine. Strata supports GTX 10 cards only through an experimental
 path, and its signed Linux packages contain no Pascal code, so this repo also covers building that engine.
 
+> **Also in this repo: [Qwen4-35B-A3B on the same two cards](qwen4/).** A much smaller 35B MoE (3B active) with an
+> MTP draft layer decodes **54-60 tok/s** here — roughly 1.6x the Flash-Next number below — at **128K context**,
+> using the same sm_61 engine build. If you want the fastest thing these 1070s will run, start there; this page
+> remains the 125B reference and the engine-build recipe.
+
 Current setup (3 Nov 2026):
 
 - **~37-47 output tok/s steady-state** (512-token measurement; 37.4 at a ~2K prompt, **47.5 at a ~9.7K prompt** —

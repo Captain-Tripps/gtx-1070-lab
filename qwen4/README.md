@@ -18,6 +18,8 @@ Current setup (4 Dec 2026):
 - **128K context** (`--max-context 131072`) via `--kv k8v4 --kv-resident 32768`: KV cache streams from RAM,
   only 32K cells resident in VRAM
 - Expert cache hit rate 93-98% during generation; MTP acceptance 67-71%
+- **Vision**: CPU picture reader (`strata-vision` + `mmproj-BF16.gguf`), a 1024x576 frame costs 576 image
+  tokens and ~3.8 s to encode, ~1.07 GB of RAM and no VRAM
 
 ## What made the difference
 
@@ -52,12 +54,20 @@ The run config (`run-qwen4-iq3xxs.json`) is a Strata serve config with the Qwen4
     "--prefill", "auto",
     "--expert-cache", "auto",
     "--expert-profile", "<model-dir>/qwen4-expert-profile.bin",
+    "--vision",
     "--spec", "3",
     "--spec-min-p", "0.5"
   ],
   "tokenizer": "<model-dir>/pack-UD-Q4_K_XL/tokenizer",
   "model_name": "qwen4-35b-a3b-ud-iq3_xxs",
-  "qwen4_mtp": "<model-dir>/mtp-rt"
+  "qwen4_mtp": "<model-dir>/mtp-rt",
+  "vision": {
+    "exe": "<strata-install>/q4-lite/strata-vision",
+    "mmproj": "<model-dir>/mmproj-BF16.gguf",
+    "model": "<model-dir>/trunk40.gguf",
+    "gpu": false,
+    "max_tokens": 1024
+  }
 }
 ```
 
@@ -133,6 +143,37 @@ python tools/mtp_rt.py --gguf <work-dir>/mtp-q8_0.gguf --out <model-dir>/mtp-rt
 These scripts are written for the **Strata source tree**: copy them into its `tools/` directory (next to
 `_paths.py`) and run from there, or put that directory on `PYTHONPATH`. `mtp_pack.py` and `mtp_rt.py` import
 `_paths.gguf_lib`, and `mtp_fetch.py` imports `strata_control`, so they will not run standalone outside it.
+
+## Pictures (vision)
+
+Strata reads images through `strata-vision`, its llama.cpp mtmd build, plus the model's `mmproj`
+projector. The GGUF build takes this route; the `.strata` tiers need a Metal-only projector
+conversion and do not work on Linux. Two edits to the run config, then restart:
+
+- add `--vision` to `args` (a bare flag; the reader itself is the `vision` section)
+- add the `vision` section shown above: `exe`, `mmproj`, `model` (the trunk GGUF), `gpu: false`,
+  `max_tokens`
+
+The projector is `mmproj-BF16.gguf` (902,822,144 bytes, sha256
+`db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e`), at the root of
+`unsloth/Qwen4-35B-A3B-GGUF` revision `85a51187d937d87d799be9a10fa30732ee31432c`. `gpu: false` runs
+the reader on the CPU: 8 GB cards sit under the 23.5 GB threshold the GPU reader wants, and the CPU
+reader costs about 1.07 GB of RAM and no VRAM.
+
+Test the reader on its own before restarting the service - it prints the tower it loads and takes
+`ENC <img> <out>` on stdin, so a mismatched projector fails in seconds instead of as a unit that
+will not come up:
+
+```bash
+printf 'ENC test.png test.sve\n' | strata-vision \
+  --mmproj mmproj-BF16.gguf --model trunk40.gguf --max-tokens 1024
+```
+
+A 1024x576 frame comes back as `own tower (qwen3vl_merger, 27 layers, width 1152)`, 576 image
+tokens, about 3.8 s. On startup the server logs `images on` and `/v1/models` reports
+`input_modalities: ["text", "image"]`. Decode holds at 48-52 tok/s with the reader resident; a
+625-token image prompt answered in 7.9 s. A `400 ... this server was started without the vision
+encoder` means the `vision` section is missing.
 
 ## Comparison with Flash-Next on the same cards
 

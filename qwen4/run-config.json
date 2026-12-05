@@ -13,10 +13,18 @@
     "--prefill", "auto",
     "--expert-cache", "auto",
     "--expert-profile", "<model-dir>/qwen4-expert-profile.bin",
+    "--vision",
     "--spec", "3",
     "--spec-min-p", "0.5"
   ],
   "tokenizer": "<model-dir>/pack-UD-Q4_K_XL/tokenizer",
   "model_name": "qwen4-35b-a3b-ud-iq3_xxs",
-  "qwen4_mtp": "<model-dir>/mtp-rt"
+  "qwen4_mtp": "<model-dir>/mtp-rt",
+  "vision": {
+    "exe": "<strata-install>/q4-lite/strata-vision",
+    "mmproj": "<model-dir>/mmproj-BF16.gguf",
+    "model": "<model-dir>/trunk40.gguf",
+    "gpu": false,
+    "max_tokens": 1024
+  }
 }

@@ -2,6 +2,11 @@
 
 ## 2026-12-11
 
+- **512K context ladder on the abliterated IQ4_XS build:** raised `--max-context` to 262,144 then
+  524,288 and benched fresh prose at 139K-504K prompt tokens. Decode **39-47 tok/s with no cliff**
+  (45-47 to 254K, 39 at 425-504K), prefill 530-824 tok/s, VRAM unchanged - the KV (~15 KB/token at
+  k8v4, hybrid 10-of-40 full-attention architecture) streams from system RAM. A 504K prompt costs
+  ~16 min prefill plus ~13 s of answer. Harness `benchmarks/qwen4_ladder.py`, raw rows in `results/`.
 - **The pair now runs Qwen4-35B-A3B abliterated at UD-IQ4_XS** (engine 0.1.74, `trunk40-abl.gguf` +
   `pack-IQ4_XS-abl`), swept across context depth: prefill **506-832 tok/s** (it gets *faster* with
   depth, peaking at 70K), decode **47-59 tok/s** holding to a 121K prompt, MTP acceptance 58-78%.

@@ -18,7 +18,7 @@ path, and its signed Linux packages contain no Pascal code, so this repo also co
 | --- | --- | ---: | ---: | --- | --- |
 | Qwen3.8-Flash-Next 125B MoE | GSQ-RCO IQ3_S | 31-37 (47.5 ceiling) | 128K | reference | this page, [results/](results/) |
 | Qwen4-35B-A3B (stock) | UD-IQ3_XXS | 54-60 | 128K | measured 4 Dec | [qwen4/](qwen4/) |
-| Qwen4-35B-A3B abliterated | UD-IQ4_XS | 47-59 | 121K prompt + 512 answer | resident 11 Dec | [qwen4/](qwen4/#abliterated-ud-iq4_xs-context-depth-sweep-11-dec-2026) |
+| Qwen4-35B-A3B abliterated | UD-IQ4_XS | 39-59 | 504K prompt + 512 answer | resident 11 Dec | [qwen4/](qwen4/#the-512k-ladder-11-dec-2026) |
 
 One row per model that has run on these cards. Each model gets its own folder with its run config,
 service unit, and dated findings; the hardware and engine-build recipe above are shared by all of

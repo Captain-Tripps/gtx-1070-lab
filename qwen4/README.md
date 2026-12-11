@@ -64,6 +64,35 @@ Harness: [`benchmarks/qwen4_abl_sweep.py`](../benchmarks/qwen4_abl_sweep.py) and
   different day, so these numbers are not an A/B against it. A same-day stock-vs-abliterated run
   would bound any delta; not run yet.
 
+## The 512K ladder (11 Dec 2026)
+
+Same model, same harness, one change: `--max-context` raised in two steps (262,144, then 524,288),
+everything else untouched (`--kv k8v4 --kv-resident 32768`), and VRAM stayed flat at ~7.4/7.2 GiB
+per card the whole way. The model can stretch this far because of its architecture: 10 of its 40
+layers are full attention (2 KV heads, 256 dims) and the other 30 are SSM/recurrent with
+constant-size state, so at k8v4 the KV cache costs ~15 KB per token - a 504K prompt is ~7.7 GB of
+KV, and it all lives in the box's 62 GB of system RAM. Harness:
+[`benchmarks/qwen4_ladder.py`](../benchmarks/qwen4_ladder.py); raw rows:
+[`results/qwen4-abl-iq4xs-ladder-512k-2026-12-11.json`](../results/qwen4-abl-iq4xs-ladder-512k-2026-12-11.json).
+
+| Prompt tokens | Prefill tok/s | Decode tok/s | MTP accept | Wall per 512-token answer |
+| ---: | ---: | ---: | ---: | ---: |
+| 139,523 | 824 | 46.4 | 61% | 3.0 min |
+| 216,528 | 724 | 46.8 | 65% | 5.2 min |
+| 254,498 | 680 | 45.3 | 64% | 6.4 min |
+| 425,174 | 573 | 39.3 | 55% | 12.6 min |
+| 504,322 | 530 | 39.2 | 59% | 16.1 min |
+
+- **Decode bends, it does not collapse:** 45-47 tok/s from 139K to 254K, 39 at 425-504K. Dense
+  attention at 254K would mean reading ~4 GB of KV per generated token, which this box's DDR4
+  bandwidth cannot do at these rates - so the model's built-in indexer (top-k 2048 sparse
+  attention) looks engaged end to end. That last part is inference; the rates are the measurement.
+- **Prefill decays gently:** 824 tok/s at 139K against 530 at 504K. The real cost of a 500K-token
+  prompt is the ~16 min of prefill, then ~13 s to answer.
+- **Memory was never the ceiling.** System RAM after the 504K trial: 31 GB of 62 GB used. The
+  model's native `context_length` is 1,048,576 and its KV (~16 GB at k8v4) would fit here too;
+  1M is not tested, and prefill time (~30 min) is the only part that looks painful.
+
 ## What made the difference
 
 1. **The MTP drafter was the missing piece.** Without it, Qwen4 decoded at 42 tok/s with zero speculation.

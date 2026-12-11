@@ -1,0 +1,115 @@
+{
+  "model": "qwen4-35b-a3b-ud-iq4_xs (abliterated, UD-IQ4_XS)",
+  "box": "Hermes: 2x GTX 1070 8GB, Xeon E5-2690 v4, 62 GB DDR4",
+  "date": "2026-12-11",
+  "engine": "Strata 0.2.26 control / q4-lite engine 0.1.74 (sm_61 build)",
+  "method": "same fresh-Gutenberg-prose harness as the 128K sweep (cache_n=0 on every row), 512-token decode, temperature 0, reasoning off; cap raised in two steps (262144, then 524288) via --max-context",
+  "notes": [
+    "model native context_length is 1048576; hybrid architecture: 10 of 40 layers full attention (2 KV heads, 256 dims), 30 SSM/recurrent",
+    "KV at k8v4 is ~15 KB/token: 504K prompt = ~7.7 GB KV, held in system RAM (kv-resident 32768 unchanged, VRAM flat at ~7.4/7.2 GiB per card)",
+    "decode 39-47 tok/s across 139K-504K rules out dense attention (would be RAM-bandwidth-bound); the built-in DSA-style indexer (top_k 2048) appears to be engaged",
+    "over-cap requests rejected before prefill; harness shrinks 5% and retries"
+  ],
+  "rows": [
+    {
+      "nchars": 558347,
+      "prompt_tokens": 139523,
+      "completion_tokens": 512,
+      "cache_n": 0,
+      "prompt_ms": 169376.0,
+      "prompt_per_second": 823.7,
+      "predicted_per_second": 46.4,
+      "predicted_ms": 11039.5,
+      "draft_n": 391,
+      "draft_n_accepted": 237,
+      "finish_reason": "length",
+      "wall_s": 180.7,
+      "gpu_mib": [
+        7401,
+        7247
+      ],
+      "rss_mib": 210,
+      "target": 131072
+    },
+    {
+      "nchars": 851970,
+      "prompt_tokens": 216528,
+      "completion_tokens": 512,
+      "cache_n": 0,
+      "prompt_ms": 298933.5,
+      "prompt_per_second": 724.3,
+      "predicted_per_second": 46.8,
+      "predicted_ms": 10938.9,
+      "draft_n": 394,
+      "draft_n_accepted": 256,
+      "finish_reason": "length",
+      "wall_s": 310.2,
+      "gpu_mib": [
+        7401,
+        7249
+      ],
+      "rss_mib": 217,
+      "target": 200000
+    },
+    {
+      "nchars": 1003417,
+      "prompt_tokens": 254498,
+      "completion_tokens": 512,
+      "cache_n": 0,
+      "prompt_ms": 374332.5,
+      "prompt_per_second": 679.9,
+      "predicted_per_second": 45.3,
+      "predicted_ms": 11306.9,
+      "draft_n": 387,
+      "draft_n_accepted": 248,
+      "finish_reason": "length",
+      "wall_s": 385.9,
+      "gpu_mib": [
+        7401,
+        7249
+      ],
+      "rss_mib": 238,
+      "target": 261000
+    },
+    {
+      "nchars": 1675041,
+      "prompt_tokens": 425174,
+      "completion_tokens": 512,
+      "cache_n": 0,
+      "prompt_ms": 742547.2,
+      "prompt_per_second": 572.6,
+      "predicted_per_second": 39.3,
+      "predicted_ms": 13013.6,
+      "draft_n": 424,
+      "draft_n_accepted": 232,
+      "finish_reason": "length",
+      "wall_s": 756.3,
+      "gpu_mib": [
+        7401,
+        7247
+      ],
+      "rss_mib": 235,
+      "target": 393216
+    },
+    {
+      "nchars": 2010680,
+      "prompt_tokens": 504322,
+      "completion_tokens": 512,
+      "cache_n": 0,
+      "prompt_ms": 951348.6,
+      "prompt_per_second": 530.1,
+      "predicted_per_second": 39.2,
+      "predicted_ms": 13047.1,
+      "draft_n": 392,
+      "draft_n_accepted": 233,
+      "finish_reason": "length",
+      "wall_s": 965.0,
+      "gpu_mib": [
+        7401,
+        7247
+      ],
+      "rss_mib": 257,
+      "target": 523000
+    }
+  ]
+}

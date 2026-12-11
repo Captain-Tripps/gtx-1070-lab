@@ -1,0 +1,33 @@
+{
+  "exe": "<strata-install>/q4-lite/strata",
+  "arch": "qwen4exp_q4_lite",
+  "args": [
+    "--gpu", "0,1",
+    "--layer-split", "20",
+    "--pack", "<abl-dir>/pack-IQ4_XS-abl",
+    "--native", "<abl-dir>/trunk40-abl.gguf",
+    "--ple-gguf", "<abl-dir>/Qwen4-35B-A3B-abliterated-UD-IQ4_XS-00002-of-00002.gguf",
+    "--max-context", "131072",
+    "--kv", "k8v4",
+    "--kv-resident", "32768",
+    "--prefill", "auto",
+    "--expert-cache", "auto",
+    "--expert-profile", "<iq3xxs-dir>/qwen4-expert-profile.bin",
+    "--vision",
+    "--spec", "3",
+    "--spec-min-p", "0.5",
+    "--lookup-max-t", "12",
+    "--lookup-chain", "4",
+    "--conversation-cache-mib", "15360"
+  ],
+  "tokenizer": "<abl-dir>/pack-IQ4_XS-abl/tokenizer",
+  "model_name": "qwen4-35b-a3b-ud-iq4_xs",
+  "qwen4_mtp": "<iq3xxs-dir>/mtp-rt",
+  "vision": {
+    "exe": "<strata-install>/q4-lite/strata-vision",
+    "mmproj": "<iq3xxs-dir>/mmproj-BF16.gguf",
+    "model": "<abl-dir>/trunk40-abl.gguf",
+    "gpu": false,
+    "max_tokens": 1024
+  }
+}

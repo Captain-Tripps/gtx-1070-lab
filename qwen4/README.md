@@ -21,6 +21,49 @@ Current setup (4 Dec 2026):
 - **Vision**: CPU picture reader (`strata-vision` + `mmproj-BF16.gguf`), a 1024x576 frame costs 576 image
   tokens and ~3.8 s to encode, ~1.07 GB of RAM and no VRAM
 
+## Abliterated UD-IQ4_XS: context-depth sweep (11 Dec 2026)
+
+The pair now runs the **abliterated build at UD-IQ4_XS** instead of the stock IQ3_XXS above:
+`trunk40-abl.gguf` + `pack-IQ4_XS-abl` + shard 2 of `Qwen4-35B-A3B-abliterated-UD-IQ4_XS`, Strata
+0.2.26 control / q4-lite engine 0.1.74, the same sm_61 build and serving flags
+(`--spec 3 --spec-min-p 0.5 --kv k8v4 --kv-resident 32768 --prefill auto --expert-cache auto
+--lookup-max-t 12 --lookup-chain 4`), ~7.2 GB VRAM per card. Run conditions: cards idle, temperature
+0, reasoning off, 512-token decode, a fresh prompt per trial, two reps to 32K and one rep above.
+Config: [`run-config-abl-iq4xs.json`](run-config-abl-iq4xs.json).
+
+Method: each trial sends a fresh slice of three Project Gutenberg novels - no repeated filler (that
+is pathological for the MTP drafter) and no shared prefix (`cache_n` was 0 on every row) - and asks
+for a 400-word summary in original prose: a composition task, not a copy task, so the n-gram lookup
+drafter cannot inflate acceptance. Prefill and decode come from the server's own `timings` block.
+Harness: [`benchmarks/qwen4_abl_sweep.py`](../benchmarks/qwen4_abl_sweep.py) and
+[`benchmarks/qwen4_abl_127k.py`](../benchmarks/qwen4_abl_127k.py); raw rows:
+[`results/qwen4-abl-iq4xs-sweep-2026-12-11.json`](../results/qwen4-abl-iq4xs-sweep-2026-12-11.json).
+
+| Prompt tokens | Prefill tok/s | First token (server) | Decode tok/s | MTP accept |
+| ---: | ---: | ---: | ---: | ---: |
+| 1.1-1.2K | 506-528 | 2.2-2.3 s | 56.1-56.5 | 67-68% |
+| ~4.2K | 513-515 | 8.1 s | 51.6-52.2 | 58-62% |
+| ~8.8K | 532-538 | 16.4-16.6 s | 51.8-54.7 | 62-67% |
+| ~17-18K | 674-700 | 24.7-26.1 s | 51.5-58.6 | 62-78% |
+| ~34-35K | 786-789 | 43.2-44.3 s | 50.4-51.6 | 63% |
+| ~70K | 832 | 84.3 s | 57.2 | 77% |
+| ~104K | 797 | 131.0 s | 47.3 | 62% |
+| ~121K | 779 | 155.6 s | 46.9 | 60% |
+
+- **Prefill gets faster with depth, not slower.** ~510-530 tok/s up to 9K, ~680-700 at 17K, ~790 at
+  35K, peak 832 at 70K, settling at 779-797 from 104K to 121K. The rise is consistent across sizes
+  and reps, so the trend is real; the likely cause is the expert cache and profile warming up as a
+  long prompt streams through. That part is inference, not measurement.
+- **Decode holds 47-59 tok/s across the whole window.** No collapse with depth: ~56 at 1K against
+  ~47 at 104-121K. Rep-to-rep spread reaches 4 tok/s at equal sizes and tracks MTP acceptance
+  (62-78% at the same size), not depth. Prefill reps agree within 2-4%.
+- **The cap is hard and honest.** A 126,976-token prompt was rejected with HTTP 400 before prefill -
+  the 131,072 cap counts the completion too. The largest prompt measured here is 121,201 tokens with
+  512 tokens of answer room; the follow-up harness shrinks 5% and retries on rejection.
+- The stock IQ3_XXS log above (54-60 tok/s decode, 460-465 prefill) is a different quant on a
+  different day, so these numbers are not an A/B against it. A same-day stock-vs-abliterated run
+  would bound any delta; not run yet.
+
 ## What made the difference
 
 1. **The MTP drafter was the missing piece.** Without it, Qwen4 decoded at 42 tok/s with zero speculation.

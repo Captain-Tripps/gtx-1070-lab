@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-11
+
+- **The pair now runs Qwen4-35B-A3B abliterated at UD-IQ4_XS** (engine 0.1.74, `trunk40-abl.gguf` +
+  `pack-IQ4_XS-abl`), swept across context depth: prefill **506-832 tok/s** (it gets *faster* with
+  depth, peaking at 70K), decode **47-59 tok/s** holding to a 121K prompt, MTP acceptance 58-78%.
+  Fresh-prose harness (`benchmarks/qwen4_abl_sweep.py`, `qwen4_abl_127k.py`), raw rows in `results/`,
+  sanitized run config in `qwen4/`. The 131,072 cap rejects over-cap prompts before prefill;
+  121K prompt + 512 answer is the measured ceiling.
+- **Added a model index to the README** - one row per model that runs on the pair. The repo is now
+  the dual-1070 lab log (renamed from `flash-next-dual-gtx-1070`), organized by model folder.
+- **`benchmarks/hbench512.py` now reads `HERMES_KEY` from the environment** instead of a hardcoded
+  key.
+
 ## 2026-11-15
 
 - **Added a sample scene: `projects/dragon-rider-aerie/`.** A self-contained Three.js voxel

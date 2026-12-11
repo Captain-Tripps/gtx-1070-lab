@@ -22,7 +22,7 @@ import urllib.request
 
 API_KEY = os.environ.get("HERMES_KEY", "")  # was a hardcoded literal; moved to env 2026-12-11
 MODEL = "qwen3.8-flash-next-iq3_s"
-HOST = "100.78.161.60"
+HOST = os.environ.get("HERMES_HOST", "127.0.0.1")
 PORT = 8080
 
 PROMPT_TARGETS = (2048, 8192)

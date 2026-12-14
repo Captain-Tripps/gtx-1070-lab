@@ -136,3 +136,9 @@ faces, 37-44 draw calls, 60 fps in the browser. Open `index.html`, no build step
 wall aging a century on a fixed camera, every pixel and every sound synthesized from simulation
 math, seed `7311`, 850 lines of pure Node. Deterministic: the same command re-renders the cut
 byte-exact.
+
+[`projects/elephant-habitat/`](projects/elephant-habitat/) is a voxel elephant rehabilitation
+sanctuary - one 46 KB HTML file, 7,198 voxels, 5 elephants, 0 console errors - produced on the
+abliterated Qwen4 build through a capped critique-revise loop: a one-shot, a self-critique, then
+two render-gated revision turns, 99,421 completion tokens end to end. It shipped as an X post;
+the record includes the loop's gates and a head-to-head with the sibling dual-3060 run.

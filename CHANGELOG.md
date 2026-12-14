@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-14
+
+- **Added an applied exercise: `projects/elephant-habitat/`.** A self-contained Three.js voxel
+  elephant sanctuary - one 46 KB HTML file, 7,198 voxels, 5 elephants, 0 console errors - written
+  by Qwen4-35B-A3B abliterated UD-IQ4_XS on this pair through a capped critique-revise loop: a
+  one-shot v1, a self-critique v2, then two render-gated turns (v3, v4) where the candidate only
+  advanced if syntax, console, multi-angle stills and diff scope all passed. **99,421 completion
+  tokens** for the iteration program at 55-61 tok/s; the loop stopped after turn 2 because the
+  renders stopped improving. Shipped as an X post; on rendered stills the 1070 artifact beat the
+  sibling dual-3060 run at about 1/13 the completion tokens.
+
 ## 2026-12-11
 
 - **512K context ladder on the abliterated IQ4_XS build:** raised `--max-context` to 262,144 then

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ares Station - Frontier Colony</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      background: #1a0f1f;
+    }
+    
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    
+    canvas {
+      display: block;
+    }
+    
+    #ui-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+    
+    .ui-panel {
+      position: absolute;
+      background: rgba(30, 20, 40, 0.85);
+      border: 1px solid rgba(0, 206, 209, 0.3);
+      border-radius: 4px;
+      padding: 12px;
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+    }
+    
+    #controls-panel {
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .ui-button {
+      background: rgba(0, 206, 209, 0.2);
+      border: 1px solid rgba(0, 206, 209, 0.4);
+      color: #e0e0e0;
+      padding: 8px 16px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    
+    .ui-button:hover {
+      background: rgba(0, 206, 209, 0.35);
+      border-color: rgba(0, 206, 209, 0.6);
+    }
+    
+    .ui-button.active {
+      background: rgba(255, 107, 53, 0.3);
+      border-color: rgba(255, 107, 53, 0.6);
+    }
+    
+    #info-panel {
+      top: 20px;
+      left: 20px;
+      max-width: 280px;
+    }
+    
+    #info-panel h1 {
+      font-size: 18px;
+      color: #00ced1;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    
+    #info-panel p {
+      font-size: 12px;
+      color: #a0a0b0;
+      line-height: 1.5;
+    }
+    
+    .ui-slider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .ui-slider label {
+      font-size: 12px;
+      color: #a0a0b0;
+    }
+    
+    .ui-slider input[type="range"] {
+      width: 100px;
+      height: 4px;
+      background: rgba(0, 206, 209, 0.3);
+      border-radius: 2px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    
+    .ui-slider input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      background: #00ced1;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  
+  <div id="ui-overlay">
+    <div id="info-panel" class="ui-panel">
+      <h1>Ares Station</h1>
+      <p>A frontier human settlement on a distant alien world. Watch the colony come alive as spacecraft arrive, cargo is transferred, and daily operations continue at the edge of known space.</p>
+    </div>
+    
+    <div id="controls-panel" class="ui-panel">
+      <button id="btn-pause" class="ui-button">Pause</button>
+      
+      <div class="ui-slider">
+        <label>Speed</label>
+        <input type="range" id="slider-speed" min="0.25" max="3" step="0.25" value="1">
+      </div>
+      
+      <button id="btn-camera-reset" class="ui-button">Reset Camera</button>
+      <button id="btn-hide-ui" class="ui-button">Hide UI</button>
+    </div>
+  </div>
+  
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

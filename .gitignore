@@ -9,5 +9,7 @@
 .DS_Store
 Thumbs.db
 __pycache__/
+node_modules/
+/dist/
 /projects/nakatomi-plaza/ui-verify/
 /projects/nakatomi-plaza/render-gate/

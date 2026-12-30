@@ -10,6 +10,6 @@
 Thumbs.db
 __pycache__/
 node_modules/
-/dist/
+dist/
 /projects/nakatomi-plaza/ui-verify/
 /projects/nakatomi-plaza/render-gate/

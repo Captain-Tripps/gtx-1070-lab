@@ -120,6 +120,58 @@ async function anvilSection(page, check) {
     `diff ${frac.toFixed(3)}`);
 }
 
+async function furnaceSection(page, check) {
+  const report = await evalWithRetry(page, () => {
+    const { scene } = window.__threeApp;
+    let furnace = null;
+    scene.traverse((obj) => {
+      if (obj.isGroup && obj.name === 'great-furnace') furnace = obj;
+    });
+    if (!furnace) return { found: false };
+    let buttresses = 0;
+    let cowls = 0;
+    let bodyMap = null;
+    furnace.traverse((obj) => {
+      if (obj.name === 'buttress') buttresses++;
+      if (obj.name === 'flue-cowl') cowls++;
+      // Body = the octagonal main shell (radiusTop 14 / radiusBottom 18).
+      if (obj.isMesh && obj.geometry.type === 'CylinderGeometry' &&
+          obj.geometry.parameters.radiusTop === 14) {
+        bodyMap = obj.material.map ? 'yes' : 'null';
+      }
+    });
+    return { found: true, buttresses, cowls, bodyMap };
+  });
+
+  check('great-furnace group found', report.found);
+  check('furnace has >= 4 buttresses', report.buttresses >= 4, `${report.buttresses}`);
+  check('furnace has exactly one flue-cowl', report.cowls === 1, `${report.cowls}`);
+  check('furnace body material has a map', report.bodyMap === 'yes', `${report.bodyMap}`);
+
+  // Before/after diff at the furnace-close view (zoom 4, capture-script camera).
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await evalWithRetry(page, () => {
+    const { camera, controls } = window.__threeApp;
+    camera.zoom = 4;
+    camera.updateProjectionMatrix();
+    camera.position.set(15, 25, 15);
+    controls.target.set(0, 20, 0);
+    controls.update();
+  });
+  await page.waitForTimeout(1200);
+
+  const afterBuf = await page.screenshot();
+  const afterPath = fileURLToPath(new URL('../../screenshots/dwarven-forge/furnace-close-after.png', import.meta.url));
+  writeFileSync(afterPath, afterBuf);
+  check('furnace-close-after.png written', afterBuf.length > 0, `${afterBuf.length} bytes`);
+
+  const beforePath = fileURLToPath(new URL('../../screenshots/dwarven-forge/furnace-close-before.png', import.meta.url));
+  const beforeBuf = readFileSync(beforePath);
+  const frac = await diffFraction(page, beforeBuf, afterBuf, 0.4);
+  check('furnace region visibly changed (diff >= 0.05)', frac >= 0.05,
+    `diff ${frac.toFixed(3)}`);
+}
+
 async function main() {
   const browser = await chromium.launch({
     headless: true,
@@ -142,6 +194,7 @@ async function main() {
   check('page loads without console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await texturesSection(page, check);
   await anvilSection(page, check);
+  await furnaceSection(page, check);
 
   await browser.close();
   if (failed) {

@@ -1,6 +1,20 @@
 import * as THREE from 'three';
 import { createAnvil } from './anvil.js';
 import { makeTextureSet } from './textures.js';
+import { lathe, roundedBox, seededRandom } from './detail.js';
+
+// Apply a procedural texture pair to a material with a custom tile repeat.
+// Clones so each material instance keeps its own repeat setting.
+function applyDetailTexture(material, pair, repeatX, repeatY) {
+  if (!pair || !pair.map) return material;
+  const map = pair.map.clone();
+  map.repeat.set(repeatX, repeatY);
+  const rough = pair.roughnessMap ? pair.roughnessMap.clone() : null;
+  if (rough) rough.repeat.set(repeatX, repeatY);
+  material.map = map;
+  material.roughnessMap = rough;
+  return material;
+}
 
 // ============================================================
 // STRUCTURES MODULE - Furnace, workstations, bridges, storage
@@ -40,6 +54,25 @@ export class Structures {
     body.receiveShadow = true;
     furnaceGroup.add(body);
 
+    // Detail pass: weathered-iron skin on the whole body.
+    applyDetailTexture(bodyMaterial, this.textures.weatheredMetal, 4, 2);
+
+    // Heat-stained lower shell (y 5..22) - second material instance,
+    // slightly proud of the body so the stain reads as scorching.
+    const lowerShellGeometry = new THREE.CylinderGeometry(16.1, 17.7, 17, 8, 1, true);
+    const lowerShellMaterial = new THREE.MeshStandardMaterial({
+      color: 0x322c26,
+      roughness: 0.9,
+      metalness: 0.4,
+      side: THREE.DoubleSide
+    });
+    applyDetailTexture(lowerShellMaterial, this.textures.heatStain, 4, 1);
+    const lowerShell = new THREE.Mesh(lowerShellGeometry, lowerShellMaterial);
+    lowerShell.name = 'furnace-lower-shell';
+    lowerShell.position.y = 13.5;
+    lowerShell.castShadow = true;
+    furnaceGroup.add(lowerShell);
+
     // Furnace top - tapered cap (taller)
     const topGeometry = new THREE.CylinderGeometry(10, 14, 10, 8);
     const top = new THREE.Mesh(topGeometry, bodyMaterial);
@@ -53,6 +86,39 @@ export class Structures {
     chimney.position.y = 60;
     chimney.castShadow = true;
     furnaceGroup.add(chimney);
+
+    // Detail pass: angled buttresses bracing the lower body.
+    const rand = seededRandom(1207);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const tilt = 0.26 + (rand() - 0.5) * 0.04;
+      const radius = 18 + (rand() - 0.5) * 0.6;
+      const buttress = new THREE.Mesh(roundedBox(2.4, 16, 2.4), bodyMaterial);
+      buttress.name = 'buttress';
+      buttress.rotation.order = 'YXZ';
+      buttress.rotation.y = Math.PI / 2 - a;   // local +Z points radially outward
+      buttress.rotation.x = -tilt;            // top leans inward against the body
+      buttress.position.set(Math.cos(a) * radius, 7.5, Math.sin(a) * radius);
+      buttress.castShadow = true;
+      furnaceGroup.add(buttress);
+    }
+
+    // Detail pass: flue cowl - lathe flare plus cap ring at the chimney top.
+    const cowl = new THREE.Group();
+    cowl.name = 'flue-cowl';
+    const cowlFlare = new THREE.Mesh(
+      lathe([[3.5, 0], [5.5, 1.2], [6.2, 2.6], [4.6, 3.6]], 16),
+      bodyMaterial
+    );
+    cowlFlare.castShadow = true;
+    cowl.add(cowlFlare);
+    const capRing = new THREE.Mesh(new THREE.TorusGeometry(5.0, 0.7, 8, 16), bodyMaterial);
+    capRing.rotation.x = Math.PI / 2;
+    capRing.position.y = 3.4;
+    capRing.castShadow = true;
+    cowl.add(capRing);
+    cowl.position.y = 69;
+    furnaceGroup.add(cowl);
 
     // Glowing core - visible through openings (larger, brighter)
     const coreGeometry = new THREE.SphereGeometry(8, 16, 16);
@@ -75,6 +141,7 @@ export class Structures {
         roughness: 0.5,
         metalness: 0.8
       });
+      applyDetailTexture(bandMaterial, this.textures.rivetBand, 2, 1);
       const band = new THREE.Mesh(bandGeometry, bandMaterial);
       band.position.y = y;
       band.rotation.x = Math.PI / 2;

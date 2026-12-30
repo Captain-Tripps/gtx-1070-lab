@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createAnvil } from './anvil.js';
+import { makeTextureSet } from './textures.js';
 
 // ============================================================
 // STRUCTURES MODULE - Furnace, workstations, bridges, storage
@@ -10,7 +12,10 @@ export class Structures {
     this.group = new THREE.Group();
     this.group.name = 'structures';
     scene.add(this.group);
-    
+
+    // Procedural texture set for the detail pass (shared by detail-built items)
+    this.textures = makeTextureSet();
+
     this.buildGreatFurnace();
     this.buildWorkstations();
     this.buildBridges();
@@ -131,23 +136,9 @@ export class Structures {
     stationPositions.forEach((pos, index) => {
       const stationGroup = new THREE.Group();
       
-      // Anvil
-      const anvilBaseGeometry = new THREE.BoxGeometry(3, 2, 2);
-      const anvilMaterial = new THREE.MeshStandardMaterial({
-        color: 0x2a2a2a,
-        roughness: 0.8,
-        metalness: 0.7
-      });
-      const anvilBase = new THREE.Mesh(anvilBaseGeometry, anvilMaterial);
-      anvilBase.position.y = 1;
-      anvilBase.castShadow = true;
-      stationGroup.add(anvilBase);
-
-      const anvilTopGeometry = new THREE.BoxGeometry(4, 0.8, 2.5);
-      const anvilTop = new THREE.Mesh(anvilTopGeometry, anvilMaterial);
-      anvilTop.position.y = 2.4;
-      anvilTop.castShadow = true;
-      stationGroup.add(anvilTop);
+      // Anvil (compound build - detail pass pilot item 1)
+      const anvil = createAnvil(this.textures);
+      stationGroup.add(anvil);
 
       // Workbench
       const benchGeometry = new THREE.BoxGeometry(8, 1, 4);

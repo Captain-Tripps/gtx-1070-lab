@@ -1,8 +1,11 @@
 // Visual + structural checks against the running app (dev server on 5173).
 // Each section is added by the plan task that owns it; all run in one browser.
 import { chromium } from 'playwright';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { diffFraction } from './visual-diff.js';
 
-const URL = 'http://localhost:5173';
+const APP_URL = 'http://localhost:5173';
 
 // Vite can destroy the execution context mid-evaluate when it re-optimizes
 // deps after seeing a module graph for the first time. Retry through it.
@@ -64,6 +67,59 @@ async function texturesSection(page, check) {
   check('different seed gives different pixels', report.dataUrlDiff);
 }
 
+async function anvilSection(page, check) {
+  // Scene structure: one compound anvil per smithing station (4 stations).
+  const structure = await evalWithRetry(page, () => {
+    const { scene } = window.__threeApp;
+    const anvils = [];
+    scene.traverse((obj) => {
+      if (obj.isGroup && obj.name === 'anvil') {
+        anvils.push({
+          children: obj.children.length,
+          names: obj.children.map((c) => c.name),
+          castShadow: obj.children.every((c) => c.castShadow === true)
+        });
+      }
+    });
+    return { count: anvils.length, anvils };
+  });
+
+  check('four anvil groups in the scene (one per station)', structure.count === 4,
+    `found ${structure.count}`);
+  const REQUIRED = ['anvil-stand-base', 'anvil-stand-step', 'anvil-waist',
+    'anvil-head', 'anvil-hardy-hole', 'anvil-heel-step'];
+  structure.anvils.forEach((a, i) => {
+    check(`anvil ${i} has >= 6 named children`, a.children >= 6, `${a.children}`);
+    const missing = REQUIRED.filter((n) => !a.names.includes(n));
+    check(`anvil ${i} has all required parts`, missing.length === 0, missing.join(','));
+    check(`anvil ${i} meshes cast shadow`, a.castShadow);
+  });
+
+  // Before/after diff at the anvil-close view. Viewport matches the
+  // capture script (1920x1080) so the crops align pixel-for-pixel.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await evalWithRetry(page, () => {
+    const { camera, controls } = window.__threeApp;
+    camera.zoom = 8;
+    camera.updateProjectionMatrix();
+    camera.position.set(-49, 9, -19);
+    controls.target.set(-40, 2.2, -25);
+    controls.update();
+  });
+  await page.waitForTimeout(1200); // let shadows/textures settle
+
+  const afterBuf = await page.screenshot();
+  const afterPath = fileURLToPath(new URL('../../screenshots/dwarven-forge/anvil-close-after.png', import.meta.url));
+  writeFileSync(afterPath, afterBuf);
+  check('anvil-close-after.png written', afterBuf.length > 0, `${afterBuf.length} bytes`);
+
+  const beforePath = fileURLToPath(new URL('../../screenshots/dwarven-forge/anvil-close-before.png', import.meta.url));
+  const beforeBuf = readFileSync(beforePath);
+  const frac = await diffFraction(page, beforeBuf, afterBuf, 0.4);
+  check('anvil region visibly changed (diff >= 0.05)', frac >= 0.05,
+    `diff ${frac.toFixed(3)}`);
+}
+
 async function main() {
   const browser = await chromium.launch({
     headless: true,
@@ -73,7 +129,7 @@ async function main() {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.goto(APP_URL, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__threeApp, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
 
@@ -85,6 +141,7 @@ async function main() {
 
   check('page loads without console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await texturesSection(page, check);
+  await anvilSection(page, check);
 
   await browser.close();
   if (failed) {

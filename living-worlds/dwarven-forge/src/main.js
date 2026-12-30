@@ -5,6 +5,7 @@ import { Structures } from './structures.js';
 import { Machinery } from './machinery.js';
 import { Characters } from './characters.js';
 import { Effects } from './effects.js';
+import { makeEnvironmentTexture } from './textures.js';
 
 // ============================================================
 // THE EMBERDEEP FORGE - Main Application
@@ -65,6 +66,12 @@ function init() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
   document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+  // Environment reflections so metals read as metal (detail pass).
+  // One-time PMREM bake of the cave-glow equirect; cheap at runtime.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(makeEnvironmentTexture()).texture;
+  pmrem.dispose();
 
   // Controls
   controls = new OrbitControls(camera, renderer.domElement);

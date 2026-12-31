@@ -35,9 +35,9 @@ function stubCanvas(size) {
   return { width: size, height: size, getContext: () => ctx };
 }
 
-const KEYS = ['weatheredMetal', 'panel', 'rivetBand', 'heatStain', 'wood', 'stone'];
+const KEYS = ['weatheredMetal', 'panel', 'rivetBand', 'heatStain', 'wood', 'stone', 'solar'];
 
-test('makeTextureSet(4242) has all six texture keys', () => {
+test('makeTextureSet(4242) has all seven texture keys', () => {
   globalThis.document = { createElement: () => stubCanvas(256) };
   try {
     const set = textures.makeTextureSet(4242);
@@ -46,6 +46,18 @@ test('makeTextureSet(4242) has all six texture keys', () => {
       assert.ok(set[key].map instanceof THREE.Texture, `${key} map missing`);
       assert.ok(set[key].roughnessMap instanceof THREE.Texture, `${key} roughnessMap missing`);
     }
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('makeTextureSet caches texture sets per seed (solar identity holds)', () => {
+  globalThis.document = { createElement: () => stubCanvas(256) };
+  try {
+    const a = textures.makeTextureSet(4242);
+    const b = textures.makeTextureSet(4242);
+    assert.strictEqual(a, b, 'same seed returned different sets');
+    assert.strictEqual(a.solar, b.solar, 'solar not cached');
   } finally {
     delete globalThis.document;
   }

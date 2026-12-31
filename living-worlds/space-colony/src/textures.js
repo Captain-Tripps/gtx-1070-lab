@@ -181,6 +181,32 @@ function stone(ctx, rand, size) {
   grain(ctx, rand, size, 14);
 }
 
+// Solar cells: dark navy base (bright enough that map*tint keeps the colony's
+// 0x1a1a3a panels readable), per-cell value jitter, lighter busbar lines.
+function solar(ctx, rand, size) {
+  fill(ctx, size, [104, 112, 176]);
+  const cell = 32;
+  for (let x = 0; x < size; x += cell) {
+    for (let y = 0; y < size; y += cell) {
+      const v = 0.82 + rand() * 0.36;
+      const r = Math.round(96 * v);
+      const g = Math.round(104 * v);
+      const b = Math.round(170 * v);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      ctx.fillStyle = 'rgba(20,22,40,0.9)';
+      ctx.fillRect(x, y, cell, 2);
+      ctx.fillRect(x, y, 2, cell);
+    }
+  }
+  // Busbar lines across each cell row.
+  for (let y = cell / 2; y < size; y += cell) {
+    ctx.fillStyle = 'rgba(214,220,250,0.55)';
+    ctx.fillRect(0, y - 1, size, 2);
+  }
+  grain(ctx, rand, size, 10);
+}
+
 function roughnessCanvas(seed, base, spread) {
   const canvas = makeCanvas();
   const ctx = canvas.getContext('2d');
@@ -213,7 +239,8 @@ export function makeTextureSet(seed = 4242) {
     rivetBand: draw(rivetBand, 3),
     heatStain: draw(heatStain, 4),
     wood: draw(wood, 5),
-    stone: draw(stone, 6)
+    stone: draw(stone, 6),
+    solar: draw(solar, 7)
   };
   cache.set(seed, set);
   return set;

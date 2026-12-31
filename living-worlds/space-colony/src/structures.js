@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roundedBox } from './detail.js';
+import { roundedBox, seededRandom } from './detail.js';
 import { makeTextureSet } from './textures.js';
 
 // ============================================================
@@ -43,11 +43,11 @@ export class Structures {
   buildLandingFacility() {
     // Central landing pad with markings and equipment
     const padGeometry = new THREE.CylinderGeometry(12, 12, 0.5, 32);
-    const padMaterial = new THREE.MeshStandardMaterial({
+    const padMaterial = this.textured(new THREE.MeshStandardMaterial({
       color: 0x4a4a5a,
       roughness: 0.7,
       metalness: 0.6
-    });
+    }), this.textures.panel, 6, 6);
     
     const pad = new THREE.Mesh(padGeometry, padMaterial);
     pad.position.y = 0.25;
@@ -90,11 +90,11 @@ export class Structures {
 
     // Cargo handling equipment
     const craneGeometry = new THREE.BoxGeometry(2, 8, 2);
-    const craneMaterial = new THREE.MeshStandardMaterial({
+    const craneMaterial = this.textured(new THREE.MeshStandardMaterial({
       color: 0xff6b35,
       roughness: 0.6,
       metalness: 0.7
-    });
+    }), this.textures.weatheredMetal, 2, 4);
     
     const crane = new THREE.Mesh(craneGeometry, craneMaterial);
     crane.position.set(18, 4, 0);
@@ -103,7 +103,11 @@ export class Structures {
 
     // Crane arm
     const armGeometry = new THREE.BoxGeometry(12, 1, 1);
-    const arm = new THREE.Mesh(armGeometry, craneMaterial);
+    const arm = new THREE.Mesh(armGeometry, this.textured(new THREE.MeshStandardMaterial({
+      color: 0xff6b35,
+      roughness: 0.6,
+      metalness: 0.7
+    }), this.textures.weatheredMetal, 6, 1));
     arm.position.set(18, 7.5, 0);
     arm.castShadow = true;
     this.group.add(arm);
@@ -265,8 +269,9 @@ export class Structures {
       [-45, 0, 15], [45, 0, -15]
     ];
 
-    domePositions.forEach(pos => {
+    domePositions.forEach((pos, pi) => {
       const domeGroup = new THREE.Group();
+      domeGroup.name = `biodome-${pi}`;
       
       // Main dome structure (icosahedron for geodesic look)
       const domeGeometry = new THREE.IcosahedronGeometry(10, 2);
@@ -286,18 +291,19 @@ export class Structures {
 
       // Dome frame (wireframe overlay)
       const frameGeometry = new THREE.IcosahedronGeometry(10.1, 2);
-      const frameMaterial = new THREE.MeshStandardMaterial({
+      const frameMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0xc0c0c0,
         roughness: 0.5,
         metalness: 0.8,
         wireframe: true
-      });
+      }), this.textures.weatheredMetal, 6, 3);
       
       const frame = new THREE.Mesh(frameGeometry, frameMaterial);
       frame.position.y = 5;
       domeGroup.add(frame);
 
-      // Interior plants (simplified green shapes)
+      // Interior plants (simplified green shapes) - seeded scatter.
+      const plantRand = seededRandom(9100 + pi * 97);
       for (let i = 0; i < 12; i++) {
         const plantGeometry = new THREE.ConeGeometry(0.8, 3, 6);
         const plantMaterial = new THREE.MeshStandardMaterial({
@@ -308,8 +314,8 @@ export class Structures {
         
         const plant = new THREE.Mesh(plantGeometry, plantMaterial);
         
-        const angle = Math.random() * Math.PI * 2;
-        const radius = Math.random() * 6;
+        const angle = plantRand() * Math.PI * 2;
+        const radius = plantRand() * 6;
         
         plant.position.x = Math.cos(angle) * radius;
         plant.position.z = Math.sin(angle) * radius;
@@ -320,11 +326,11 @@ export class Structures {
 
       // Base ring
       const baseGeometry = new THREE.TorusGeometry(10, 0.5, 8, 32);
-      const baseMaterial = new THREE.MeshStandardMaterial({
+      const baseMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x6a6a6a,
         roughness: 0.7,
         metalness: 0.8
-      });
+      }), this.textures.panel, 10, 1);
       
       const base = new THREE.Mesh(baseGeometry, baseMaterial);
       base.position.y = 0.5;
@@ -360,13 +366,13 @@ export class Structures {
       pole.castShadow = true;
       panelGroup.add(pole);
 
-      // Solar panel (tilted)
+      // Solar panel (tilted) - color/geometry kept for the update() tracking contract.
       const panelGeometry = new THREE.BoxGeometry(6, 0.2, 4);
-      const panelMaterial = new THREE.MeshStandardMaterial({
+      const panelMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x1a1a3a,
         roughness: 0.3,
         metalness: 0.9
-      });
+      }), this.textures.solar, 3, 2);
       
       const panel = new THREE.Mesh(panelGeometry, panelMaterial);
       panel.position.y = 4;
@@ -406,11 +412,11 @@ export class Structures {
       
       // Processing tower
       const towerGeometry = new THREE.CylinderGeometry(2, 3, 12, 8);
-      const towerMaterial = new THREE.MeshStandardMaterial({
+      const towerMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x6a5a4a,
         roughness: 0.8,
         metalness: 0.4
-      });
+      }), this.textures.weatheredMetal, 2, 3);
       
       const tower = new THREE.Mesh(towerGeometry, towerMaterial);
       tower.position.y = 6;
@@ -419,11 +425,11 @@ export class Structures {
 
       // Conveyor belt (simplified)
       const conveyorGeometry = new THREE.BoxGeometry(15, 0.5, 2);
-      const conveyorMaterial = new THREE.MeshStandardMaterial({
+      const conveyorMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x3a3a3a,
         roughness: 0.9,
         metalness: 0.6
-      });
+      }), this.textures.weatheredMetal, 6, 1);
       
       const conveyor = new THREE.Mesh(conveyorGeometry, conveyorMaterial);
       conveyor.position.set(8, 2, 0);
@@ -433,11 +439,11 @@ export class Structures {
 
       // Ore pile
       const oreGeometry = new THREE.DodecahedronGeometry(4, 1);
-      const oreMaterial = new THREE.MeshStandardMaterial({
+      const oreMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x5a4a3a,
         roughness: 0.95,
         metalness: 0.3
-      });
+      }), this.textures.stone, 2, 2);
       
       const orePile = new THREE.Mesh(oreGeometry, oreMaterial);
       orePile.position.set(-8, 2, 0);
@@ -479,11 +485,11 @@ export class Structures {
       
       // Support tower
       const towerGeometry = new THREE.CylinderGeometry(1, 1.5, 8, 8);
-      const towerMaterial = new THREE.MeshStandardMaterial({
+      const towerMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x7a7a8a,
         roughness: 0.6,
         metalness: 0.7
-      });
+      }), this.textures.weatheredMetal, 2, 2);
       
       const tower = new THREE.Mesh(towerGeometry, towerMaterial);
       tower.position.y = 4;
@@ -492,12 +498,12 @@ export class Structures {
 
       // Dish (parabolic shape approximated with cone)
       const dishGeometry = new THREE.ConeGeometry(5, 2, 32, 1, true);
-      const dishMaterial = new THREE.MeshStandardMaterial({
+      const dishMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0xc0c0d0,
         roughness: 0.4,
         metalness: 0.8,
         side: THREE.DoubleSide
-      });
+      }), this.textures.panel, 4, 2);
       
       const dish = new THREE.Mesh(dishGeometry, dishMaterial);
       dish.position.y = 9;
@@ -507,11 +513,11 @@ export class Structures {
 
       // Dish feed horn
       const feedGeometry = new THREE.CylinderGeometry(0.3, 0.5, 2, 8);
-      const feedMaterial = new THREE.MeshStandardMaterial({
+      const feedMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x5a5a6a,
         roughness: 0.5,
         metalness: 0.8
-      });
+      }), this.textures.weatheredMetal, 1, 1);
       
       const feed = new THREE.Mesh(feedGeometry, feedMaterial);
       feed.position.y = 10;
@@ -521,11 +527,11 @@ export class Structures {
       // Support struts
       for (let i = 0; i < 3; i++) {
         const strutGeometry = new THREE.CylinderGeometry(0.1, 0.1, 4, 6);
-        const strutMaterial = new THREE.MeshStandardMaterial({
+        const strutMaterial = this.textured(new THREE.MeshStandardMaterial({
           color: 0x6a6a7a,
           roughness: 0.6,
           metalness: 0.8
-        });
+        }), this.textures.weatheredMetal, 1, 1);
         
         const strut = new THREE.Mesh(strutGeometry, strutMaterial);
         const angle = (i / 3) * Math.PI * 2;
@@ -632,11 +638,11 @@ export class Structures {
       
       // Rover body (boxy)
       const bodyGeometry = new THREE.BoxGeometry(3, 1.5, 2);
-      const bodyMaterial = new THREE.MeshStandardMaterial({
+      const bodyMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0xffa500,
         roughness: 0.6,
         metalness: 0.6
-      });
+      }), this.textures.panel, 2, 1);
       
       const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
       body.position.y = 1.5;
@@ -647,11 +653,11 @@ export class Structures {
       for (let i = 0; i < 3; i++) {
         for (let side = 0; side < 2; side++) {
           const wheelGeometry = new THREE.CylinderGeometry(0.5, 0.5, 0.3, 12);
-          const wheelMaterial = new THREE.MeshStandardMaterial({
+          const wheelMaterial = this.textured(new THREE.MeshStandardMaterial({
             color: 0x2a2a2a,
             roughness: 0.9,
             metalness: 0.5
-          });
+          }), this.textures.weatheredMetal, 2, 1);
           
           const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
           wheel.rotation.z = Math.PI / 2;
@@ -666,13 +672,13 @@ export class Structures {
         }
       }
 
-      // Solar panel on top
+      // Solar panel on top - color/geometry kept for the update() tracking contract.
       const panelGeometry = new THREE.BoxGeometry(2.5, 0.1, 1.8);
-      const panelMaterial = new THREE.MeshStandardMaterial({
+      const panelMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x1a1a3a,
         roughness: 0.3,
         metalness: 0.9
-      });
+      }), this.textures.solar, 2, 1);
       
       const panel = new THREE.Mesh(panelGeometry, panelMaterial);
       panel.position.y = 2.3;
@@ -680,11 +686,11 @@ export class Structures {
 
       // Antenna
       const antennaGeometry = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
-      const antennaMaterial = new THREE.MeshStandardMaterial({
+      const antennaMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x5a5a6a,
         roughness: 0.5,
         metalness: 0.8
-      });
+      }), this.textures.weatheredMetal, 1, 1);
       
       const antenna = new THREE.Mesh(antennaGeometry, antennaMaterial);
       antenna.position.set(1, 2.5, 0);

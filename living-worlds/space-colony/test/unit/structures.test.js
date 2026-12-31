@@ -101,3 +101,36 @@ test('container castings and door bars present', () => {
 test('deterministic structure across two instantiations', () => {
   assert.deepStrictEqual(snapshot(build().group), snapshot(build().group));
 });
+
+test('biodome groups named, >= 4 children, frame + base textured', () => {
+  const s = build();
+  const domes = groupsNamed(s.group, 'biodome');
+  assert.strictEqual(domes.length, 2, `found ${domes.length}`);
+  for (const d of domes) {
+    let children = 0, textured = 0, wireframeTextured = 0;
+    d.traverse((o) => {
+      if (o === d) return;
+      if (o.isMesh) {
+        children++;
+        if (o.material.map) textured++;
+        if (o.material.map && o.material.wireframe) wireframeTextured++;
+      }
+    });
+    assert.ok(children >= 4, `${d.name} has only ${children} meshes`);
+    assert.ok(textured >= 2, `${d.name} has only ${textured} textured meshes`);
+    assert.strictEqual(wireframeTextured, 1, `${d.name} wireframe frame not textured`);
+  }
+});
+
+test('every solar-tinted box (farm + rover panels) carries a map', () => {
+  const s = build();
+  const panels = [];
+  s.group.traverse((o) => {
+    if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' &&
+        o.material.color.getHex() === 0x1a1a3a) panels.push(o);
+  });
+  assert.ok(panels.length >= 6, `found ${panels.length} solar panels`);
+  for (const p of panels) {
+    assert.ok(p.material.map, `solar panel at ${p.position.toArray()} has no map`);
+  }
+});

@@ -150,6 +150,37 @@ function wood(ctx, rand, size) {
   grain(ctx, rand, size, 16);
 }
 
+// Masonry: staggered stone blocks with mortar shadow lines and chipped edges.
+function stone(ctx, rand, size) {
+  fill(ctx, size, [58, 54, 48]); // mortar
+  const rows = 8;
+  const cols = 4;
+  const bh = size / rows;
+  const bw = size / cols;
+  for (let r = 0; r < rows; r++) {
+    const offset = r % 2 === 0 ? 0 : bw / 2;
+    for (let c = -1; c <= cols; c++) {
+      const x = c * bw + offset;
+      const y = r * bh;
+      const shade = 88 + Math.floor(rand() * 26);
+      ctx.fillStyle = `rgb(${shade},${shade - 3},${shade - 8})`;
+      ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+      // Chips and pocks on each block.
+      ctx.fillStyle = 'rgba(38,34,30,0.55)';
+      for (let k = 0; k < 4; k++) {
+        ctx.fillRect(x + 3 + rand() * (bw - 8), y + 3 + rand() * (bh - 8), 2 + rand() * 5, 2 + rand() * 3);
+      }
+      ctx.fillStyle = 'rgba(150,142,130,0.25)';
+      for (let k = 0; k < 3; k++) {
+        ctx.fillRect(x + 3 + rand() * (bw - 8), y + 3 + rand() * (bh - 8), 1 + rand() * 3, 1 + rand() * 2);
+      }
+    }
+    ctx.fillStyle = 'rgba(28,25,22,0.7)';
+    ctx.fillRect(0, r * bh, size, 2);
+  }
+  grain(ctx, rand, size, 14);
+}
+
 function roughnessCanvas(seed, base, spread) {
   const canvas = makeCanvas();
   const ctx = canvas.getContext('2d');
@@ -166,7 +197,7 @@ function roughnessCanvas(seed, base, spread) {
 
 const cache = new Map();
 
-// Returns { weatheredMetal, panel, rivetBand, heatStain, wood }, each
+// Returns { weatheredMetal, panel, rivetBand, heatStain, wood, stone }, each
 // { map: CanvasTexture (sRGB), roughnessMap: CanvasTexture (linear) }.
 export function makeTextureSet(seed = 1337) {
   if (cache.has(seed)) return cache.get(seed);
@@ -181,7 +212,8 @@ export function makeTextureSet(seed = 1337) {
     panel: draw(panel, 2),
     rivetBand: draw(rivetBand, 3),
     heatStain: draw(heatStain, 4),
-    wood: draw(wood, 5)
+    wood: draw(wood, 5),
+    stone: draw(stone, 6)
   };
   cache.set(seed, set);
   return set;

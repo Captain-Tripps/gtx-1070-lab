@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeTextureSet } from './textures.js';
 
 // ============================================================
 // MACHINERY MODULE - Gears, hammers, minecarts, water wheel
@@ -19,6 +20,28 @@ export class Machinery {
     this.buildForgingHammers();
     this.buildMinecartSystem();
     this.buildWaterWheel();
+    this.applyWeatheredTexture();
+  }
+
+  // Texture pass (rollout A4): give every bare material one shared
+  // weathered-metal map + roughness so machinery stops reading as flat
+  // plastic. Materials are shared within each builder, so a seen-set
+  // keeps this O(materials), not O(meshes).
+  applyWeatheredTexture() {
+    const tex = makeTextureSet();
+    const seen = new Set();
+    this.group.traverse((obj) => {
+      if (!obj.isMesh || !obj.material || seen.has(obj.material)) return;
+      seen.add(obj.material);
+      const map = tex.weatheredMetal.map.clone();
+      map.repeat.set(1, 1);
+      obj.material.map = map;
+      if (tex.weatheredMetal.roughnessMap) {
+        const rough = tex.weatheredMetal.roughnessMap.clone();
+        obj.material.roughnessMap = rough;
+      }
+      obj.material.needsUpdate = true;
+    });
   }
 
   buildGears() {

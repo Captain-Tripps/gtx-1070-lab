@@ -236,6 +236,7 @@ export class Structures {
         roughness: 0.9,
         metalness: 0.1
       });
+      applyDetailTexture(stoneMaterial, this.textures.stone, 4, 2);
       const deck = new THREE.Mesh(deckGeometry, stoneMaterial);
       deck.castShadow = true;
       deck.receiveShadow = true;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import * as THREE from 'three';
-import { createWorkstation, createWeaponRack } from '../../src/forgeprops.js';
+import { createWorkstation, createWeaponRack, createBarrel } from '../../src/forgeprops.js';
 
 // Unit tests run under plain Node (no DOM), so tests pass stub texture sets
 // instead of makeTextureSet() - same pattern as anvil.test.js.
@@ -135,6 +135,54 @@ test('createWeaponRack() is deterministic across calls', () => {
 
 test('every weapon-rack mesh casts shadow', () => {
   const group = createWeaponRack(stubTextures());
+  let meshes = 0;
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      meshes++;
+      assert.strictEqual(obj.castShadow, true, `mesh ${obj.name} castShadow false`);
+    }
+  });
+  assert.ok(meshes >= 6);
+});
+
+// ---- Barrel (A3) ----
+
+test('createBarrel() builds a staved barrel with bands, top and chime', () => {
+  const group = createBarrel(stubTextures());
+  assert.ok(group.isGroup);
+  assert.strictEqual(group.name, 'barrel');
+  let meshes = 0;
+  group.traverse((o) => { if (o.isMesh) meshes++; });
+  assert.ok(meshes >= 6, `only ${meshes} meshes`);
+  const names = new Set(meshSnapshot(group).map((r) => r.name));
+  assert.ok(names.has('barrel-staves'), 'missing stave body');
+  for (let i = 0; i < 4; i++) {
+    assert.ok(names.has(`barrel-band-${i}`), `missing band ${i}`);
+  }
+  assert.ok(names.has('barrel-top'), 'missing top');
+});
+
+test('createBarrel() matches the old cylinder height and bulge budget', () => {
+  const group = createBarrel(stubTextures());
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const height = box.max.y - box.min.y;
+  const width = box.max.x - box.min.x;
+  const depth = box.max.z - box.min.z;
+  assert.ok(height >= 2.4 && height <= 2.6, `height ${height}`);
+  assert.ok(width <= 2.8, `width ${width}`);
+  assert.ok(depth <= 2.8, `depth ${depth}`);
+  assert.ok(Math.abs(box.min.y + 1.25) <= 0.05, `base at ${box.min.y}`);
+});
+
+test('createBarrel() is deterministic across calls', () => {
+  const a = meshSnapshot(createBarrel(stubTextures()));
+  const b = meshSnapshot(createBarrel(stubTextures()));
+  assert.deepStrictEqual(a, b);
+});
+
+test('every barrel mesh casts shadow', () => {
+  const group = createBarrel(stubTextures());
   let meshes = 0;
   group.traverse((obj) => {
     if (obj.isMesh) {

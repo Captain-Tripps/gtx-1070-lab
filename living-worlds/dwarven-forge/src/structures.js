@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createAnvil } from './anvil.js';
-import { createWorkstation, createWeaponRack } from './forgeprops.js';
+import { createWorkstation, createWeaponRack, createBarrel } from './forgeprops.js';
 import { makeTextureSet } from './textures.js';
 import { lathe, roundedBox, seededRandom } from './detail.js';
 
@@ -282,53 +282,15 @@ export class Structures {
     ];
 
     storagePositions.forEach(pos => {
-      // Barrels with more detail
+      // Barrels with staves, bands and lids (compound build - rollout detail pass)
       for (let i = 0; i < 5; i++) {
-        const barrelGeometry = new THREE.CylinderGeometry(1.2, 1.2, 2.5, 12);
-        const barrelMaterial = new THREE.MeshStandardMaterial({
-          color: 0x6b4423,
-          roughness: 0.85,
-          metalness: 0.1
-        });
-        const barrel = new THREE.Mesh(barrelGeometry, barrelMaterial);
-        
+        const barrel = createBarrel(this.textures);
         barrel.position.set(
           pos[0] + (i % 3) * 3 - 3,
           1.25,
           pos[2] + Math.floor(i / 3) * 3 - 1.5
         );
-        barrel.castShadow = true;
-        barrel.receiveShadow = true;
-        
         this.group.add(barrel);
-
-        // Metal bands on barrels (more bands)
-        for (let y of [-0.9, -0.3, 0.3, 0.9]) {
-          const bandGeometry = new THREE.TorusGeometry(1.25, 0.08, 8, 16);
-          const bandMaterial = new THREE.MeshStandardMaterial({
-            color: 0x4a4a4a,
-            roughness: 0.6,
-            metalness: 0.8
-          });
-          const band = new THREE.Mesh(bandGeometry, bandMaterial);
-          band.position.copy(barrel.position);
-          band.position.y += y;
-          band.rotation.x = Math.PI / 2;
-          this.group.add(band);
-        }
-
-        // Barrel top detail
-        const topGeometry = new THREE.CircleGeometry(1.2, 12);
-        const topMaterial = new THREE.MeshStandardMaterial({
-          color: 0x5a3413,
-          roughness: 0.9,
-          metalness: 0.05
-        });
-        const top = new THREE.Mesh(topGeometry, topMaterial);
-        top.rotation.x = -Math.PI / 2;
-        top.position.copy(barrel.position);
-        top.position.y += 1.25;
-        this.group.add(top);
       }
 
       // Ore pile (larger, more detailed)
@@ -353,6 +315,7 @@ export class Structures {
         roughness: 0.95,
         metalness: 0.3
       });
+      applyDetailTexture(oreMaterial, this.textures.weatheredMetal, 2, 2);
       
       const orePile = new THREE.Mesh(oreGeometry, oreMaterial);
       orePile.position.set(pos[0] + 10, 2, pos[2]);

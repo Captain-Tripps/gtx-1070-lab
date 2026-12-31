@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roundedBox, extrudeProfile, seededRandom } from './detail.js';
+import { roundedBox, extrudeProfile, lathe, seededRandom } from './detail.js';
 
 // ============================================================
 // FORGE PROPS MODULE - compound builds for the rollout detail pass
@@ -213,6 +213,49 @@ export function createWeaponRack(textures = {}) {
   mallet.position.z = 0.8;
   mallet.rotation.z = tilt();
   group.add(mallet);
+
+  return group;
+}
+
+// Bulged stave profile for barrels: [radius, y] pairs, chimes at +/-1.25.
+const BARREL_STAVE_PROFILE = [
+  [1.1, -1.25],
+  [1.28, -0.7],
+  [1.32, 0.0],
+  [1.28, 0.7],
+  [1.1, 1.25]
+];
+
+export function createBarrel(textures = {}) {
+  const group = new THREE.Group();
+  group.name = 'barrel';
+
+  const wood = woodMaterial(textures, 0x6b4423);
+  const topWood = woodMaterial(textures, 0x5a3413);
+  const steel = steelMaterial(textures);
+
+  // Staved body: bulged surface of revolution, chimes at +/-1.25.
+  const staves = mesh(lathe(BARREL_STAVE_PROFILE, 16), wood, 'barrel-staves');
+  group.add(staves);
+
+  // Iron bands hugging the bulge at the old y offsets.
+  [-0.9, -0.3, 0.3, 0.9].forEach((y, i) => {
+    const band = mesh(new THREE.TorusGeometry(1.28, 0.08, 8, 16), steel, `barrel-band-${i}`);
+    band.position.y = y;
+    band.rotation.x = Math.PI / 2;
+    group.add(band);
+  });
+
+  // Lid and chime plates close the body.
+  const top = mesh(new THREE.CircleGeometry(1.1, 16), topWood, 'barrel-top');
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = 1.25;
+  top.receiveShadow = true;
+  group.add(top);
+  const bottom = mesh(new THREE.CircleGeometry(1.1, 16), topWood, 'barrel-bottom');
+  bottom.rotation.x = Math.PI / 2;
+  bottom.position.y = -1.25;
+  group.add(bottom);
 
   return group;
 }

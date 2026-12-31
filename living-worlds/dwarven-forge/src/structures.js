@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createAnvil } from './anvil.js';
-import { createWorkstation } from './forgeprops.js';
+import { createWorkstation, createWeaponRack } from './forgeprops.js';
 import { makeTextureSet } from './textures.js';
 import { lathe, roundedBox, seededRandom } from './detail.js';
 
@@ -437,54 +437,13 @@ export class Structures {
       }
     });
 
-    // Add weapon racks near workstations
+    // Add weapon racks near workstations (compound build - rollout detail pass)
     const rackPositions = [[-42, 0, -20], [42, 0, 20]];
-    
+
     rackPositions.forEach(pos => {
-      const rackGeometry = new THREE.BoxGeometry(0.3, 6, 3);
-      const rackMaterial = new THREE.MeshStandardMaterial({
-        color: 0x5a4030,
-        roughness: 0.85,
-        metalness: 0.15
-      });
-      const rack = new THREE.Mesh(rackGeometry, rackMaterial);
+      const rack = createWeaponRack(this.textures);
       rack.position.set(pos[0], 3, pos[2]);
-      rack.castShadow = true;
       this.group.add(rack);
-
-      // Weapons on rack (simplified swords and axes)
-      for (let i = 0; i < 3; i++) {
-        const weaponGeometry = new THREE.BoxGeometry(0.15, 4, 0.15);
-        const weaponMaterial = new THREE.MeshStandardMaterial({
-          color: 0x6a6a6a,
-          roughness: 0.6,
-          metalness: 0.8
-        });
-        const weapon = new THREE.Mesh(weaponGeometry, weaponMaterial);
-        
-        weapon.position.set(
-          pos[0],
-          3 + i * 1.2 - 1.2,
-          pos[2] + (i - 1) * 0.8
-        );
-        weapon.rotation.z = Math.PI / 12 * (i - 1);
-        weapon.castShadow = true;
-        
-        this.group.add(weapon);
-
-        // Weapon handle
-        const handleGeometry = new THREE.CylinderGeometry(0.08, 0.08, 1, 6);
-        const handleMaterial = new THREE.MeshStandardMaterial({
-          color: 0x4a3020,
-          roughness: 0.9,
-          metalness: 0.1
-        });
-        const handle = new THREE.Mesh(handleGeometry, handleMaterial);
-        handle.position.copy(weapon.position);
-        handle.position.y -= 2;
-        handle.castShadow = true;
-        this.group.add(handle);
-      }
     });
   }
 

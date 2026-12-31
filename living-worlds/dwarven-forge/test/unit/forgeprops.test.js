@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import * as THREE from 'three';
-import { createWorkstation } from '../../src/forgeprops.js';
+import { createWorkstation, createWeaponRack } from '../../src/forgeprops.js';
 
 // Unit tests run under plain Node (no DOM), so tests pass stub texture sets
 // instead of makeTextureSet() - same pattern as anvil.test.js.
@@ -96,4 +96,51 @@ test('every workstation mesh casts shadow', () => {
     }
   });
   assert.ok(meshes >= 8);
+});
+
+// ---- Weapon rack (A2) ----
+
+test('createWeaponRack() builds a named compound rack with hung weapons', () => {
+  const group = createWeaponRack(stubTextures());
+  assert.ok(group.isGroup);
+  assert.strictEqual(group.name, 'weapon-rack');
+  let meshes = 0;
+  group.traverse((o) => { if (o.isMesh) meshes++; });
+  assert.ok(meshes >= 6, `only ${meshes} meshes`);
+  const names = new Set(meshSnapshot(group).map((r) => r.name));
+  assert.ok(names.has('weapon-rack-post-0') && names.has('weapon-rack-post-1'), 'missing posts');
+  assert.ok(names.has('weapon-rack-crossbar-0') && names.has('weapon-rack-crossbar-1'), 'missing crossbars');
+  assert.ok(names.has('weapon-rack-sword-blade'), 'missing sword');
+  assert.ok(names.has('weapon-rack-axe-head'), 'missing axe');
+  assert.ok(names.has('weapon-rack-mallet-head'), 'missing mallet');
+});
+
+test('createWeaponRack() fits the footprint budget', () => {
+  const group = createWeaponRack(stubTextures());
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const width = box.max.x - box.min.x;
+  const height = box.max.y - box.min.y;
+  const depth = box.max.z - box.min.z;
+  assert.ok(width <= 1.5, `width ${width}`);
+  assert.ok(height <= 6.2, `height ${height}`);
+  assert.ok(depth <= 3.2, `depth ${depth}`);
+});
+
+test('createWeaponRack() is deterministic across calls', () => {
+  const a = meshSnapshot(createWeaponRack(stubTextures()));
+  const b = meshSnapshot(createWeaponRack(stubTextures()));
+  assert.deepStrictEqual(a, b);
+});
+
+test('every weapon-rack mesh casts shadow', () => {
+  const group = createWeaponRack(stubTextures());
+  let meshes = 0;
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      meshes++;
+      assert.strictEqual(obj.castShadow, true, `mesh ${obj.name} castShadow false`);
+    }
+  });
+  assert.ok(meshes >= 6);
 });

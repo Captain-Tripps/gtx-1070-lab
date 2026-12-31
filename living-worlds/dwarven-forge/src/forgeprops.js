@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roundedBox, extrudeProfile } from './detail.js';
+import { roundedBox, extrudeProfile, seededRandom } from './detail.js';
 
 // ============================================================
 // FORGE PROPS MODULE - compound builds for the rollout detail pass
@@ -60,6 +60,24 @@ const CHISEL_PROFILE = [
   [0.02, 1.05],
   [-0.02, 1.05],
   [-0.05, 0.9]
+];
+
+// Sword blade: narrow parallelogram tapering to a point at the top.
+const SWORD_BLADE_PROFILE = [
+  [-0.11, 0.0],
+  [0.11, 0.0],
+  [0.08, 2.1],
+  [0.0, 2.5]
+];
+
+// Axe head: crescent with a bearded notch, mounted at the haft top.
+const AXE_HEAD_PROFILE = [
+  [0.0, 0.0],
+  [0.42, 0.1],
+  [0.58, 0.45],
+  [0.42, 0.8],
+  [0.0, 0.68],
+  [0.16, 0.34]
 ];
 
 export function createWorkstation(textures = {}) {
@@ -124,6 +142,77 @@ export function createWorkstation(textures = {}) {
   chisel.position.set(1.0, 1.0, -5.25);
   chisel.rotation.z = -0.2;
   group.add(chisel);
+
+  return group;
+}
+
+// Weapon rack: two posts + two crossbars with a sword, axe and mallet hung
+// between them. Local origin = rack center at post mid-height; caller places
+// the group at the old rack position (world y=3), so posts span local
+// y -3..+3 exactly like the old 6-tall post.
+export function createWeaponRack(textures = {}) {
+  const group = new THREE.Group();
+  group.name = 'weapon-rack';
+
+  const steel = steelMaterial(textures);
+  const gripWood = woodMaterial(textures, 0x4a3020);
+  const rand = seededRandom(11);
+
+  // Posts and crossbars.
+  [-1.2, 1.2].forEach((z, i) => {
+    const post = mesh(roundedBox(0.3, 6, 0.3), steel, `weapon-rack-post-${i}`);
+    post.position.set(0, 0, z);
+    group.add(post);
+  });
+  [1.2, -2.2].forEach((y, i) => {
+    const bar = mesh(roundedBox(0.25, 0.25, 2.6), steel, `weapon-rack-crossbar-${i}`);
+    bar.position.set(0, y, 0);
+    group.add(bar);
+  });
+
+  // Bounded seeded tilt so hung weapons read as lived-in, never chaotic.
+  const tilt = () => (rand() - 0.5) * 0.16;
+
+  // Sword hanging from the top crossbar: grip, crossguard, tapered blade.
+  const sword = new THREE.Group();
+  sword.name = 'weapon-rack-sword';
+  const grip = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8), gripWood, 'weapon-rack-sword-grip');
+  grip.position.y = 1.5;
+  sword.add(grip);
+  const guard = mesh(roundedBox(0.5, 0.12, 0.12, 0.04), steel, 'weapon-rack-sword-guard');
+  guard.position.y = 1.16;
+  sword.add(guard);
+  const blade = mesh(extrudeProfile(SWORD_BLADE_PROFILE, 0.06, 0.02), steel, 'weapon-rack-sword-blade');
+  blade.position.y = 1.2;
+  blade.rotation.z = Math.PI; // tip down
+  sword.add(blade);
+  sword.position.z = -0.8;
+  sword.rotation.z = tilt();
+  group.add(sword);
+
+  // Axe: vertical haft with a crescent head at the top.
+  const axe = new THREE.Group();
+  axe.name = 'weapon-rack-axe';
+  const haft = mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.8, 8), gripWood, 'weapon-rack-axe-haft');
+  axe.add(haft);
+  const axeHead = mesh(extrudeProfile(AXE_HEAD_PROFILE, 0.08, 0.02), steel, 'weapon-rack-axe-head');
+  axeHead.position.set(0.07, 0.7, 0);
+  axe.add(axeHead);
+  axe.position.z = 0;
+  axe.rotation.z = tilt();
+  group.add(axe);
+
+  // Mallet: haft with a chamfered head at the top.
+  const mallet = new THREE.Group();
+  mallet.name = 'weapon-rack-mallet';
+  const malletHaft = mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 8), gripWood, 'weapon-rack-mallet-haft');
+  mallet.add(malletHaft);
+  const malletHead = mesh(roundedBox(0.55, 0.5, 0.5, 0.06), steel, 'weapon-rack-mallet-head');
+  malletHead.position.y = 1.05;
+  mallet.add(malletHead);
+  mallet.position.z = 0.8;
+  mallet.rotation.z = tilt();
+  group.add(mallet);
 
   return group;
 }

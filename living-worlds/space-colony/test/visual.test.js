@@ -144,6 +144,14 @@ async function spacecraftDiffSection(page, check) {
   check('spacecraft-close diff > 0.05 vs baseline', frac > 0.05, `diff ${(frac * 100).toFixed(1)}%`);
 }
 
+// B3 gate: habitat rebuild must visibly change the habitat view.
+async function habitatDiffSection(page, check) {
+  const before = readFileSync(fileURLToPath(new URL('../../screenshots/space-colony/habitat-close-before.png', import.meta.url)));
+  const after = readFileSync(fileURLToPath(new URL('../../screenshots/space-colony/habitat-close-after.png', import.meta.url)));
+  const frac = await diffFraction(page, before, after, 0.4);
+  check('habitat-close diff > 0.05 vs baseline', frac > 0.05, `diff ${(frac * 100).toFixed(1)}%`);
+}
+
 async function main() {
   const browser = await chromium.launch({
     headless: true,
@@ -177,6 +185,7 @@ async function main() {
   await hullLuminanceSection(page, check);
   await viewsSection(page, check);
   await spacecraftDiffSection(page, check);
+  await habitatDiffSection(page, check);
 
   await browser.close();
   if (failed) {

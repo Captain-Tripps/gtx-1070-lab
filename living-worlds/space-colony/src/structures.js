@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { roundedBox } from './detail.js';
+import { makeTextureSet } from './textures.js';
 
 // ============================================================
 // COLONY STRUCTURES - Habitats, biodomes, solar farms, landing facility
@@ -9,6 +11,7 @@ export class Structures {
     this.scene = scene;
     this.group = new THREE.Group();
     this.group.name = 'structures';
+    this.textures = makeTextureSet();
     
     this.buildLandingFacility();
     this.buildHabitatModules();
@@ -20,6 +23,21 @@ export class Structures {
     this.buildRovers();
     
     scene.add(this.group);
+  }
+
+  // Clone a texture pair onto a material so each item keeps its own repeat.
+  textured(material, pair, rx, ry) {
+    if (pair && pair.map) {
+      const map = pair.map.clone();
+      map.repeat.set(rx, ry);
+      material.map = map;
+      if (pair.roughnessMap) {
+        const rough = pair.roughnessMap.clone();
+        rough.repeat.set(rx, ry);
+        material.roughnessMap = rough;
+      }
+    }
+    return material;
   }
 
   buildLandingFacility() {
@@ -100,6 +118,7 @@ export class Structures {
 
     habitatPositions.forEach((pos, index) => {
       const habitatGroup = new THREE.Group();
+      habitatGroup.name = `habitat-module-${index}`;
       
       // Main habitat cylinder (horizontal) - brighter
       const bodyGeometry = new THREE.CylinderGeometry(4, 4, 15, 16);
@@ -136,6 +155,44 @@ export class Structures {
       cap2.castShadow = true;
       habitatGroup.add(cap2);
 
+      // Rib rings along the hull (panel plating, hull tint family unchanged).
+      for (let r = 0; r < 3; r++) {
+        const ribMaterial = this.textured(new THREE.MeshStandardMaterial({
+          color: 0xe4e4e8,
+          roughness: 0.45,
+          metalness: 0.7
+        }), this.textures.panel, 8, 1);
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.14, 8, 32), ribMaterial);
+        rib.name = `habitat-rib-${r}`;
+        rib.rotation.y = Math.PI / 2;
+        rib.position.set((r - 1) * 4.5, 4, 0);
+        rib.castShadow = true;
+        habitatGroup.add(rib);
+      }
+
+      // Airlock door + frame closing the rear cap end.
+      const doorMaterial = this.textured(new THREE.MeshStandardMaterial({
+        color: 0xb8b8bc,
+        roughness: 0.5,
+        metalness: 0.6
+      }), this.textures.panel, 1, 1);
+      const door = new THREE.Mesh(roundedBox(0.35, 2.2, 1.6, 0.08), doorMaterial);
+      door.name = 'habitat-airlock-door';
+      door.position.set(-7.7, 3.6, 0);
+      door.castShadow = true;
+      habitatGroup.add(door);
+
+      const frameMaterial = this.textured(new THREE.MeshStandardMaterial({
+        color: 0x9a9aa2,
+        roughness: 0.4,
+        metalness: 0.8
+      }), this.textures.rivetBand, 3, 1);
+      const doorFrame = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.12, 8, 20), frameMaterial);
+      doorFrame.name = 'habitat-airlock-frame';
+      doorFrame.rotation.y = Math.PI / 2;
+      doorFrame.position.set(-7.7, 3.6, 0);
+      habitatGroup.add(doorFrame);
+
       // Windows (glowing rectangles)
       for (let i = 0; i < 6; i++) {
         const windowGeometry = new THREE.PlaneGeometry(1.5, 1);
@@ -150,6 +207,17 @@ export class Structures {
         const offset = (i - 2.5) * 2;
         window.position.set(offset, 4, 4.01);
         habitatGroup.add(window);
+
+        // Rim plate behind each window (rivet-band tint).
+        const rimMaterial = this.textured(new THREE.MeshStandardMaterial({
+          color: 0xc8c8cc,
+          roughness: 0.5,
+          metalness: 0.6
+        }), this.textures.rivetBand, 2, 1);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 0.1), rimMaterial);
+        rim.name = `habitat-window-rim-${i}`;
+        rim.position.set(offset, 4, 3.95);
+        habitatGroup.add(rim);
       }
 
       // Support legs
@@ -480,40 +548,75 @@ export class Structures {
       [-20, 0, 15], [20, 0, -15]
     ];
 
-    containerPositions.forEach(pos => {
+    containerPositions.forEach((pos, pi) => {
       for (let i = 0; i < 3; i++) {
-        const containerGeometry = new THREE.BoxGeometry(4, 2.5, 2.5);
-        const containerMaterial = new THREE.MeshStandardMaterial({
-          color: i % 2 === 0 ? 0xff6b35 : 0x4a9eff,
-          roughness: 0.7,
-          metalness: 0.5
-        });
-        
-        const container = new THREE.Mesh(containerGeometry, containerMaterial);
-        container.position.set(
+        const containerGroup = new THREE.Group();
+        containerGroup.name = `cargo-container-${pi}-${i}`;
+        containerGroup.position.set(
           pos[0] + (i % 2) * 4.5,
           1.25 + Math.floor(i / 2) * 2.5,
           pos[2]
         );
+
+        const containerMaterial = this.textured(new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? 0xff6b35 : 0x4a9eff,
+          roughness: 0.7,
+          metalness: 0.5
+        }), this.textures.panel, 2, 1);
+        // Rust streaks ride the roughness channel so the tint family holds.
+        const rust = this.textures.heatStain.roughnessMap.clone();
+        rust.repeat.set(2, 1);
+        containerMaterial.roughnessMap = rust;
+
+        const container = new THREE.Mesh(roundedBox(4, 2.5, 2.5, 0.08), containerMaterial);
+        container.name = `cargo-body-${pi}-${i}`;
         container.castShadow = true;
         container.receiveShadow = true;
-        
-        this.group.add(container);
+        containerGroup.add(container);
+
+        // Corner castings on the visible face.
+        const castingMaterial = this.textured(new THREE.MeshStandardMaterial({
+          color: 0x8a8a94,
+          roughness: 0.5,
+          metalness: 0.8
+        }), this.textures.weatheredMetal, 1, 1);
+        const castingGeo = roundedBox(0.5, 0.5, 0.5, 0.06);
+        for (let c = 0; c < 4; c++) {
+          const casting = new THREE.Mesh(castingGeo, castingMaterial);
+          casting.name = `cargo-casting-${c}`;
+          casting.position.set((c % 2 === 0 ? -1 : 1) * 1.9, (c < 2 ? -1 : 1) * 1.15, 1.25);
+          casting.castShadow = true;
+          containerGroup.add(casting);
+        }
+
+        // Door bars across the front face.
+        const barMaterial = this.textured(new THREE.MeshStandardMaterial({
+          color: 0xd0d0d4,
+          roughness: 0.4,
+          metalness: 0.8
+        }), this.textures.weatheredMetal, 2, 1);
+        for (let b = 0; b < 2; b++) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.2, 8), barMaterial);
+          bar.name = `cargo-door-bar-${b}`;
+          bar.rotation.z = Math.PI / 2;
+          bar.position.set(0, (b - 0.5) * 1.2, 1.32);
+          containerGroup.add(bar);
+        }
 
         // Container markings (stripes)
-        const stripeGeometry = new THREE.BoxGeometry(4.1, 0.3, 0.1);
         const stripeMaterial = new THREE.MeshStandardMaterial({
           color: 0xffffff,
           roughness: 0.5
         });
-        
+
         for (let j = 0; j < 2; j++) {
-          const stripe = new THREE.Mesh(stripeGeometry, stripeMaterial);
-          stripe.position.copy(container.position);
-          stripe.position.y += (j - 0.5) * 1;
-          stripe.position.z += 1.3;
-          this.group.add(stripe);
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.3, 0.1), stripeMaterial);
+          stripe.name = `cargo-stripe-${j}`;
+          stripe.position.set(0, (j - 0.5) * 1, 1.3);
+          containerGroup.add(stripe);
         }
+
+        this.group.add(containerGroup);
       }
     });
   }

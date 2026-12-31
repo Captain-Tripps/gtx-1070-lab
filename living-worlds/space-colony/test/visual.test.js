@@ -3,8 +3,9 @@
 // each of the six QA views. Per-item sections (spacecraft, habitats,
 // biodomes, containers) are added by the B2-B4 tasks that own them.
 import { chromium } from 'playwright';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { diffFraction } from './visual-diff.js';
 
 const APP_URL = 'http://localhost:5174';
 
@@ -78,6 +79,33 @@ async function environmentSection(page, check) {
   check('scene.environment is baked (PMREM)', report.hasEnvironment, report.environmentType);
 }
 
+// B2 gate: hull metal must not render black - effective albedo (material
+// color x map mean luminance) stays above a floor.
+async function hullLuminanceSection(page, check) {
+  const report = await evalWithRetry(page, () => {
+    const { scene } = window.__threeApp;
+    let hull = null;
+    scene.traverse((o) => { if (o.name === 'ship-hull') hull = o; });
+    if (!hull) return { found: false };
+    const lum = (c) => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
+    const mapMean = () => {
+      const img = hull.material.map.image;
+      const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 16) {
+        sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        n++;
+      }
+      return sum / n;
+    };
+    const col = hull.material.color;
+    return { found: true, albedo: lum(col) * mapMean(), mapMean: mapMean(), colLum: lum(col) };
+  });
+  check('ship-hull exists', report.found);
+  check('hull effective albedo >= 0.45', report.found && report.albedo >= 0.45,
+    `albedo ${(report.albedo ?? 0).toFixed(2)} (col ${(report.colLum ?? 0).toFixed(2)} x map ${(report.mapMean ?? 0).toFixed(2)})`);
+}
+
 // Every QA view renders non-empty and its capture file is written.
 async function viewsSection(page, check) {
   const views = [
@@ -106,6 +134,16 @@ async function viewsSection(page, check) {
   }
 }
 
+// B2 gate: the compound rebuild must visibly change the hero shot.
+// Compares the committed before baseline against the after capture written
+// by viewsSection (both frozen at the stationary landing pose).
+async function spacecraftDiffSection(page, check) {
+  const before = readFileSync(fileURLToPath(new URL('../../screenshots/space-colony/spacecraft-close-before.png', import.meta.url)));
+  const after = readFileSync(fileURLToPath(new URL('../../screenshots/space-colony/spacecraft-close-after.png', import.meta.url)));
+  const frac = await diffFraction(page, before, after, 0.4);
+  check('spacecraft-close diff > 0.05 vs baseline', frac > 0.05, `diff ${(frac * 100).toFixed(1)}%`);
+}
+
 async function main() {
   const browser = await chromium.launch({
     headless: true,
@@ -119,6 +157,14 @@ async function main() {
   await page.waitForFunction(() => window.__threeApp, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
 
+  // Freeze the landing cycle so captures share one deterministic pose.
+  await evalWithRetry(page, () => {
+    const s = window.__threeApp.spacecraft;
+    s.cycleTime = 20; // stationary phase
+    s.update(0, 0);   // apply the pose before pausing
+    document.getElementById('btn-pause').click();
+  });
+
   let failed = 0;
   const check = (name, ok, detail = '') => {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' - ' + detail : ''}`);
@@ -128,7 +174,9 @@ async function main() {
   check('page loads without console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await texturesSection(page, check);
   await environmentSection(page, check);
+  await hullLuminanceSection(page, check);
   await viewsSection(page, check);
+  await spacecraftDiffSection(page, check);
 
   await browser.close();
   if (failed) {

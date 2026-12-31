@@ -41,20 +41,20 @@ function fill(ctx, size, rgb) {
 }
 
 function weatheredMetal(ctx, rand, size) {
-  fill(ctx, size, [58, 54, 50]);
+  fill(ctx, size, [158, 154, 148]);
   for (let i = 0; i < 42; i++) {
     const x = rand() * size;
     const w = 1 + rand() * 3;
     const g = ctx.createLinearGradient(0, 0, 0, size);
     const dark = rand() > 0.5;
     g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(0.5, dark ? 'rgba(20,16,14,0.5)' : 'rgba(96,80,64,0.35)');
+    g.addColorStop(0.5, dark ? 'rgba(90,82,74,0.5)' : 'rgba(210,190,164,0.35)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, w, size);
   }
   for (let i = 0; i < 900; i++) {
-    const v = 30 + rand() * 60;
+    const v = 120 + rand() * 70;
     ctx.fillStyle = `rgba(${v + 20},${v + 10},${v},0.5)`;
     ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 2, 1 + rand() * 2);
   }
@@ -62,23 +62,23 @@ function weatheredMetal(ctx, rand, size) {
 }
 
 function panel(ctx, rand, size) {
-  fill(ctx, size, [72, 72, 74]);
+  fill(ctx, size, [178, 178, 184]);
   const step = 64;
   for (let p = 0; p <= size; p += step) {
-    ctx.fillStyle = 'rgba(30,30,32,0.9)';
+    ctx.fillStyle = 'rgba(96,96,102,0.9)';
     ctx.fillRect(p - 1, 0, 2, size);
     ctx.fillRect(0, p - 1, size, 2);
-    ctx.fillStyle = 'rgba(140,140,146,0.5)';
+    ctx.fillStyle = 'rgba(224,224,230,0.5)';
     ctx.fillRect(p + 1, 0, 1, size);
     ctx.fillRect(0, p + 1, size, 1);
   }
   for (let x = 0; x <= size; x += step) {
     for (let y = 0; y <= size; y += step) {
-      ctx.fillStyle = 'rgba(150,150,156,0.9)';
+      ctx.fillStyle = 'rgba(228,228,234,0.9)';
       ctx.beginPath();
       ctx.arc(x + 8, y + 8, 3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(24,24,26,0.8)';
+      ctx.fillStyle = 'rgba(88,88,94,0.8)';
       ctx.beginPath();
       ctx.arc(x + 9, y + 9, 2, 0, Math.PI * 2);
       ctx.fill();
@@ -88,20 +88,20 @@ function panel(ctx, rand, size) {
 }
 
 function rivetBand(ctx, rand, size) {
-  fill(ctx, size, [138, 100, 46]);
+  fill(ctx, size, [176, 132, 64]);
   for (let row = 0; row < 4; row++) {
     const y = 32 + row * 64;
     for (let x = 16; x < size; x += 32) {
       const g = ctx.createRadialGradient(x - 1, y - 1, 1, x, y, 5);
       g.addColorStop(0, 'rgba(232,196,120,0.95)');
-      g.addColorStop(0.7, 'rgba(120,86,38,0.9)');
-      g.addColorStop(1, 'rgba(60,42,18,0.9)');
+      g.addColorStop(0.7, 'rgba(160,116,52,0.9)');
+      g.addColorStop(1, 'rgba(96,70,30,0.9)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(x, y, 5, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(70,50,22,0.55)';
+    ctx.fillStyle = 'rgba(110,80,36,0.55)';
     ctx.fillRect(0, y + 10, size, 2);
   }
   grain(ctx, rand, size, 16);

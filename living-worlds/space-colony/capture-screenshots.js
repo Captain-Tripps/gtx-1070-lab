@@ -23,6 +23,16 @@ async function captureScreenshots() {
   
   // Wait for scene to initialize
   await page.waitForTimeout(3000);
+
+  // Freeze the landing cycle so before/after pairs share the same pose.
+  await page.evaluate(() => {
+    const s = window.__threeApp && window.__threeApp.spacecraft;
+    if (s) {
+      s.cycleTime = 20; // stationary phase
+      s.update(0, 0);   // apply the pose before pausing
+      document.getElementById('btn-pause').click();
+    }
+  });
   
   for (const shot of screenshots) {
     console.log(`Capturing ${shot.name}...`);

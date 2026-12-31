@@ -32,7 +32,7 @@ init();
 animate();
 
 // Expose for screenshot capture
-window.__threeApp = { camera, controls, renderer, scene };
+window.__threeApp = { camera, controls, renderer, scene, spacecraft };
 
 function init() {
   // Scene setup

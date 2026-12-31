@@ -145,7 +145,7 @@ export class Characters {
         // Smithing animation - arms moving up and down
         const armSwing = Math.sin(cycle * 3) * 0.3;
         worker.mesh.children.forEach((child, index) => {
-          if (index === 5 || index === 6) { // Arms
+          if (index === 4 || index === 5) { // Arms
             child.rotation.x = armSwing;
           }
         });
@@ -158,7 +158,7 @@ export class Characters {
         
         // Leg movement
         worker.mesh.children.forEach((child, index) => {
-          if (index === 7 || index === 8) { // Legs
+          if (index === 6 || index === 7) { // Legs
             child.rotation.x = walkCycle * 0.4;
           }
         });

@@ -185,6 +185,11 @@ async function main() {
   await page.waitForFunction(() => window.__threeApp, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
 
+  // Freeze the simulation so before/after captures share one deterministic pose.
+  await evalWithRetry(page, () => {
+    if (window.__threeApp.freezeWorld) window.__threeApp.freezeWorld(20);
+  });
+
   let failed = 0;
   const check = (name, ok, detail = '') => {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' - ' + detail : ''}`);

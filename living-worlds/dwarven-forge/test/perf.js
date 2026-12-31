@@ -1,12 +1,18 @@
 // FPS + 95th-percentile frame time during real-time playback.
-// Usage: node test/perf.js [outputPath]
-// Default output: ../screenshots/dwarven-forge/perf-baseline.json
+// Usage: node test/perf.js <outputPath>
+// The path is required: a default would let a re-run overwrite the baseline
+// and silently compare the pass against itself.
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const SAMPLE_MS = 10000;
-const outPath = resolve(process.argv[2] ?? '../screenshots/dwarven-forge/perf-baseline.json');
+const outArg = process.argv[2];
+if (!outArg) {
+  console.error('usage: node test/perf.js <outputPath>  (e.g. ../screenshots/dwarven-forge/perf-after.json)');
+  process.exit(2);
+}
+const outPath = resolve(outArg);
 
 const browser = await chromium.launch({
   headless: true,

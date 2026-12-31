@@ -22,7 +22,14 @@ async function captureScreenshots() {
   
   // Wait for scene to initialize
   await page.waitForTimeout(3000);
-  
+
+  // Freeze the simulation so before/after pairs share the same pose.
+  await page.evaluate(() => {
+    if (window.__threeApp && window.__threeApp.freezeWorld) {
+      window.__threeApp.freezeWorld(20);
+    }
+  });
+
   for (const shot of screenshots) {
     console.log(`Capturing ${shot.name}...`);
     

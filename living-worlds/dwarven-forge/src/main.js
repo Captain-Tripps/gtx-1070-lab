@@ -32,7 +32,7 @@ init();
 animate();
 
 // Expose for screenshot capture
-window.__threeApp = { camera, controls, renderer, scene };
+window.__threeApp = { camera, controls, renderer, scene, freezeWorld };
 
 function init() {
   // Scene setup
@@ -250,4 +250,21 @@ function animate() {
 
   controls.update();
   renderer.render(scene, camera);
+}
+
+// Deterministic pose for before/after screenshot pairs: pin simulation time,
+// apply one zero-delta update per module, then pause the loop.
+function freezeWorld(t) {
+  simulationTime = t;
+  if (terrain) terrain.update(t);
+  if (structures) structures.update(t);
+  if (machinery) machinery.update(t, 0);
+  if (characters) characters.update(t);
+  if (effects) effects.update(t, 0);
+  isPaused = true;
+  const btn = document.getElementById('btn-pause');
+  if (btn) {
+    btn.textContent = 'Resume';
+    btn.classList.add('active');
+  }
 }

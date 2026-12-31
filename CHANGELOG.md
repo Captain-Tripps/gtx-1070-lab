@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-30
+
+- **Added a sample project: `projects/living-worlds/`.** Two orthographic Three.js dioramas - an
+  industrial dwarven forge and a frontier space colony - built end to end from procedural geometry and
+  seeded runtime canvas textures: no image files, every asset generated at load. The compound rebuilds
+  cover the forge's anvil, workstations and weapon racks and the colony's spacecraft, habitats and
+  solar farm; both worlds carry a visual-diff and perf harness. A detail pass over the featured items
+  held frame rate at 100.0% of the pre-pass baseline (60.1 fps, p95 16.7 ms), with unit tests 29/29
+  and 19/19 and the largest JS chunk under a 600 KB budget (533.4 KB / 501.2 KB).
+
+## 2026-12-14
+
+- **Added an applied exercise: `projects/elephant-habitat/`.** A self-contained Three.js voxel
+  elephant sanctuary - one 46 KB HTML file, 7,198 voxels, 5 elephants, 0 console errors - written
+  by Qwen4-35B-A3B abliterated UD-IQ4_XS on this pair through a capped critique-revise loop: a
+  one-shot v1, a self-critique v2, then two render-gated turns (v3, v4) where the candidate only
+  advanced if syntax, console, multi-angle stills and diff scope all passed. **99,421 completion
+  tokens** for the iteration program at 55-61 tok/s; the loop stopped after turn 2 because the
+  renders stopped improving. Shipped as an X post; on rendered stills the 1070 artifact beat the
+  sibling dual-3060 run at about 1/13 the completion tokens.
+
+## 2026-12-11
+
+- **512K context ladder on the abliterated IQ4_XS build:** raised `--max-context` to 262,144 then
+  524,288 and benched fresh prose at 139K-504K prompt tokens. Decode **39-47 tok/s with no cliff**
+  (45-47 to 254K, 39 at 425-504K), prefill 530-824 tok/s, VRAM unchanged - the KV (~15 KB/token at
+  k8v4, hybrid 10-of-40 full-attention architecture) streams from system RAM. A 504K prompt costs
+  ~16 min prefill plus ~13 s of answer. Harness `benchmarks/qwen4_ladder.py`, raw rows in `results/`.
+- **The pair now runs Qwen4-35B-A3B abliterated at UD-IQ4_XS** (engine 0.1.74, `trunk40-abl.gguf` +
+  `pack-IQ4_XS-abl`), swept across context depth: prefill **506-832 tok/s** (it gets *faster* with
+  depth, peaking at 70K), decode **47-59 tok/s** holding to a 121K prompt, MTP acceptance 58-78%.
+  Fresh-prose harness (`benchmarks/qwen4_abl_sweep.py`, `qwen4_abl_127k.py`), raw rows in `results/`,
+  sanitized run config in `qwen4/`. The 131,072 cap rejects over-cap prompts before prefill;
+  121K prompt + 512 answer is the measured ceiling.
+- **Added a model index to the README** - one row per model that runs on the pair. The repo is now
+  the dual-1070 lab log (renamed from `flash-next-dual-gtx-1070`), organized by model folder.
+- **`benchmarks/hbench512.py` now reads `HERMES_KEY` from the environment** instead of a hardcoded
+  key.
+
 ## 2026-11-15
 
 - **Added a sample scene: `projects/dragon-rider-aerie/`.** A self-contained Three.js voxel

@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Elephant Rehabilitation Habitat — Voxel Model v3.1</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e1a24;font-family:Georgia,serif}
+  canvas{display:block}
+</style>
+</head>
+<body>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+/* ==========================================================================
+   ELEPHANT REHABILITATION HABITAT — v3.1
+   Site 64x64 blocks (32 m), 1 block = 0.5 m.
+   Zones: NW sheltered feed yard | E waterhole + mud wallow | S shade grove
+          SW vet pen | 7-block accessible path network from S gate to a hub.
+   Three articulated voxel elephants: bull (wading at the waterhole edge),
+   cow and calf at the mud wallow. A five-strong herd wanders the enclosure.
+   v3: draped rehab blanket on one animal only, single-tone depth-graded
+   waterhole, work-silhouette keepers, night lantern, footfall dust.
+   v3.1: turf litter removed — three deliberate stacked stone piles instead
+   (tree bases + NE fence line); vet-pen canopy and grove shade sail are
+   near-solid panels with darker beams, so neither aliases to a checkerboard.
+   ========================================================================== */
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9fc8dd);
+scene.fog=new THREE.Fog(0x9fc8dd,150,340);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,600);
+
+scene.add(new THREE.HemisphereLight(0xd8ecff,0x5c6e4a,0.9));
+const sun=new THREE.DirectionalLight(0xfff2d8,1.15);
+sun.position.set(60,110,45); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera; sc.left=-60;sc.right=60;sc.top=60;sc.bottom=-60;sc.near=20;sc.far=280;
+scene.add(sun);
+const warm=new THREE.PointLight(0xffb45e,0.55,60); warm.position.set(-21,6,-22); scene.add(warm);
+
+/* night lantern at the gate — glows only when the sanctuary lights up */
+const lanternLight=new THREE.PointLight(0xffc06a,0,30);
+lanternLight.position.set(7,3.4,1.5); scene.add(lanternLight);
+
+/* ---------------- voxel buffers ---------------- */
+const BOX=new THREE.BoxGeometry(1,1,1);
+const VOX=[], waterV=[];
+const M=new THREE.Matrix4(), Q4=new THREE.Quaternion(), S3=new THREE.Vector3(),
+      TMPV=new THREE.Vector3(), P1=new THREE.Vector3(), T1=new THREE.Vector3(), C=new THREE.Color();
+function V(x,y,z,c,sx=1,sy=1,sz=1){VOX.push({x,y,z,c,sx,sy,sz});}
+function WV(x,y,z,c,sy){waterV.push({x,y,z,c,sy});}
+
+/* ---------------- layout predicates ---------------- */
+const HZ=32;
+const pond=(x,z)=>{const dx=(x-17)/8.5,dz=(z+13)/7.5;return dx*dx+dz*dz;};
+const R=(x,z,a,b,c,d)=>x>=a&&x<=b&&z>=c&&z<=d;
+const onPath=(x,z)=>
+      R(x,z,-4,4,-2,HZ)          // HZ gate -> central hub (7 blocks = 3.5 m)
+  ||  R(x,z,-26,4,-3,3)         // hub -> feed-yard west branch
+  ||  R(x,z,-25,-18,-16,3)      // feed-yard doorway spur
+  ||  R(x,z,0,9,-9,-2)          // hub -> waterhole ramp spur
+  ||  R(x,z,-18,4,17,22)        // hub -> shade grove
+  ||  R(x,z,-16,-3,15,21);      // vet-pen spur
+
+/* ---------------- ground, pond, paths ----------------
+   Water is one coherent body: a single water tone with a depth gradient
+   toward the basin, uniform floors beneath, so grazing angles show depth,
+   not stripes. */
+const DEEPC=new THREE.Color(0x2a6a94), SHALC=new THREE.Color(0x4f9cc4);
+for(let x=-HZ;x<=HZ;x++)for(let z=-HZ;z<=HZ;z++){
+  const p=pond(x,z);
+  const inYard=(x>=-30&&x<=-13&&z>=-29&&z<=-15);
+  if(p<0.62){                                   // deep basin
+    V(x,-0.55,z,0xb59a66);                       // uniform basin floor
+    const d=Math.min(1,Math.max(0,1-p/0.62));    // deeper centre -> darker tone
+    C.copy(SHALC).lerp(DEEPC,d);
+    WV(x,0.25,z,C.getHex(),0.74);
+  }else if(p<1.0){                              // wading shelf
+    V(x,-0.2,z,0x7d6a48);                        // uniform mud shelf
+    WV(x,0.25,z,0x4f9cc4,0.74);                  // same water family, shallow tone
+  }else{                                        // land
+    let c;
+    if(inYard)      c=(Math.random()<.2)?0x8f7350:0x84684a;
+    else if(onPath(x,z)) c=(Math.random()<.25)?0xb8955c:0xc9a86a;
+    else            c=(Math.random()<.14)?0x6a9c46:(Math.random()<.5)?0x5f8f3e:0x568538;
+    V(x,0,z,c);
+    if(p<1.2&&Math.random()<0.3) V(x,0.55,z,(Math.random()<.5)?0x8f9294:0x7c8082,0.7,0.5,0.7); // stone lip
+    /* turf texture only — no stray single stones on open grass.
+       Stones are grouped into deliberate piles after the trees are placed. */
+    if(!inYard&&!onPath(x,z)&&Math.random()<0.045)
+      V(x,0.72,z,0x4c7a30,0.35,0.55,0.35);       // grass tuft
+  }
+  if(p<0.45&&Math.random()<0.12) V(x,0.66,z,0x4f8f3a,1,0.12,1);      // lily pads
+}
+
+/* ---------------- perimeter wall, posts, gate arch ---------------- */
+for(let x=-HZ;x<=HZ;x++)for(let z=-HZ;z<=HZ;z++){
+  if(Math.abs(x)!==HZ&&Math.abs(z)!==HZ)continue;
+  if(z===HZ&&Math.abs(x)<=3)continue;
+  V(x,1,z,0x9b7653); V(x,2,z,0x8a6a48);
+}
+for(let i=-HZ;i<=HZ;i+=8){
+  if(Math.abs(i)>3){V(i,1.5,HZ+0,0x6e4f30,1.4,4,1.4);V(i,1.5,-HZ,0x6e4f30,1.4,4,1.4);
+                    V(HZ,1.5,i,0x6e4f30,1.4,4,1.4);V(-HZ,1.5,i,0x6e4f30,1.4,4,1.4);}
+}
+for(const gx of[-4,4])for(let y=1;y<=5;y++)V(gx,y,HZ,0x5e4326,1.3,1,1.3);
+for(let x=-4;x<=4;x++)V(x,5.6,HZ,0x7a5c3e,1,0.6,1.6);                 // gate lintel
+
+/* ---------------- NW: sheltered feeding yard ---------------- */
+const HX0=-30,HX1=-13,HZ0=-29,HZ1=-15;
+for(const px of[-30,-24,-18,-13])for(const pz of[-29,-22,-15])
+  for(let y=1;y<=8;y++)V(px,y,pz,0x8a6a48,1.2,1,1.2);
+for(let x=HX0;x<=HX1;x++)for(let z=HZ0;z<=HZ1;z++)
+  if(((z-HZ0)%3)!==2)V(x,8.6,z,((x+z)%2)?0x7a5c3e:0x6b4f34,1,0.5,1); // slatted shade roof
+for(let x=HX0;x<=HX1;x++){                                           // north wind wall + keeper door
+  for(let y=1;y<=4;y++)if(!(x>=-21&&x<=-19&&y<=3))V(x,y,HZ0,0x9b7653);
+}
+for(let z=HZ0;z<=HZ1;z++){                                           // west wall + animal gap
+  for(let y=1;y<=4;y++)if(!(z>=-24&&z<=-22&&y<=3))V(HX0,y,z,0x9b7653);
+}
+for(let z=HZ0;z<=HZ1;z++){                                           // east wall + gap to spur
+  for(let y=1;y<=4;y++)if(!(z>=-20&&z<=-18&&y<=3))V(HX1,y,z,0x9b7653);
+}
+for(let x=HX0;x<=HX1;x++){                                           // south wall w/ 7-wide elephant gate
+  for(let y=1;y<=4;y++)if(!(x>=-24&&x<=-18&&y<=3))V(x,y,HZ1,0x9b7653);
+}
+for(let x=-28;x<=-17;x++){                                            // raised feed rack w/ hay
+  V(x,1,-27,0x6e4f30);V(x,1,-25,0x6e4f30);V(x,2,-26,0x6e4f30);
+  if(Math.random()<.8)V(x,2,-26,(Math.random()<.5)?0xd9b84a:0xc7a63f);
+  if(Math.random()<.5)V(x,1,-26,0xd9b84a);
+}
+for(const[bx,bz]of[[-27,-18],[-27,-21],[-16,-28]])                     // hay bales
+  for(let dx=0;dx<2;dx++)for(let dz=0;dz<2;dz++)for(let dy=1;dy<=2;dy++)
+    V(bx+dx,dy,bz+dz,((dx+dz+dy)%2)?0xd9b84a:0xc7a63f);
+for(let x=-30;x<=-27;x++)for(let z=-29;z<=-27;z++)for(let y=1;y<=3;y++) // grain store
+  V(x,y,z,(y===3)?0x5e4326:0x7d5a36);
+for(let dx=0;dx<3;dx++)for(let dz=0;dz<3;dz++)for(let y=1;y<=3;y++)     // water tank
+  V(-15+dx,y,-28+dz,(y===3)?0x6b7a84:0x5a6a74);
+
+/* ---------------- E: reeds, mud wallow ---------------- */
+for(let i=0;i<40;i++){
+  const rx=24+Math.floor(Math.random()*3), rz=-19+Math.floor(Math.random()*13);
+  if(pond(rx,rz)>0.92&&pond(rx,rz)<1.3)V(rx,1.2,rz,0x4f7a2e,0.25,2.4,0.25);
+}
+for(let x=1;x<=6;x++)for(let z=-23;z<=-17;z++){                        // sunken mud wallow
+  V(x,-0.15,z,(Math.random()<.5)?0x4a3a28:0x3f3122);
+  if(x===1||x===6||z===-23||z===-17)if(Math.random()<.6)V(x,0.5,z,0x8a8d90,0.7,0.45,0.7);
+}
+
+/* ---------------- S: shade grove, sail, dust wallow, enrichment ---------------- */
+function tree(cx,cz,r){
+  for(let y=1;y<=6;y++)V(cx,y,cz,0x6e5233,1.1,1,1.1);
+  for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)for(let dy=-3;dy<=3;dy++)
+    if(dx*dx+dy*dy*1.4+dz*dz<r*r+1.5)
+      V(cx+dx,8.5+dy,cz+dz,(Math.random()<.3)?0x356b2c:0x3e7a34);
+}
+tree(-22,21,4);tree(-6,27,4);tree(8,25,4);tree(-16,28,3);
+for(const[px,pz]of[[-20,15],[-4,15],[-20,24],[-4,24]])
+  for(let y=1;y<=9;y++)V(px,y,pz,0x5a5f63,0.8,1,0.8);
+/* v3.1: the grove sail is a near-solid panel with darker beams — the old
+   (x+z)%2 slat gaps aliased into a chessboard from the default high view. */
+for(let x=-20;x<=-4;x++)for(let z=15;z<=24;z++)
+  V(x,9.5,z,0xe9e5d9,1,0.3,1);                                        // solid vented shade sail
+for(const bz of[17,21])for(let x=-20;x<=-4;x++)
+  V(x,9.72,bz,0x8f8b7e,1,0.16,0.34);                                  // darker cross beams
+for(let z=15;z<=24;z++)V(-12,9.72,z,0x9c988b,0.36,0.16,1);             // ridge beam
+for(let x=7;x<=11;x++)for(let z=15;z<=19;z++){                          // dust wallow
+  const dx=(x-9)/2.2,dz=(z-17)/1.7; if(dx*dx+dz*dz<1)V(x,0.3,z,(Math.random()<.5)?0xc9b089:0xbfa578);
+}
+for(const[lx,ly0,lz0,len]of[[10,1,20,5],[11,2,20,3],[12,3,20,1]])       // log pile
+  for(let i=0;i<len;i++)for(let dz=0;dz<2;dz++)V(lx+i,ly0,lz0+dz,(i%2)?0x6e5233:0x7d5c3a);
+for(let y=1;y<=7;y++)V(-2,y,25,0x5e4326,0.7,1,0.7);                     // scratch post
+V(-1,5,25,0x5e4326,1.6,0.6,0.6);
+
+/* ---------------- deliberate stone piles ----------------
+   v3.1: replaces the old random single-stone scatter on the turf. Each pile
+   is a broad base of four blocks, an offset mid block and one capstone, with
+   two half-buried rim stones so it reads as settled bedrock, not placed props.
+   Placed at grove-tree bases and at the NE fence line. */
+function rockPile(cx,cz){
+  const G=[0x8a8d90,0x7c8082,0x6f7377,0x95999c];
+  const c=()=>G[(Math.random()*G.length)|0];
+  for(const[dx,dz]of[[0,0],[1,0],[0,1],[1,1]])
+    V(cx+dx,0.78,cz+dz,c(),0.92,0.56,0.92);          // broad base, seated on turf
+  V(cx+0.42,1.34,cz+0.30,c(),1.50,0.56,0.90);        // offset mid course
+  V(cx+0.55,1.90,cz+0.45,c(),0.80,0.50,0.80);        // single capstone
+  V(cx-0.60,0.62,cz+1.20,c(),0.60,0.28,0.60);        // half-buried rim stones
+  V(cx+1.70,0.62,cz-0.40,c(),0.55,0.26,0.55);
+}
+rockPile(-19,29);   // base of the grove tree at (-16,28)
+rockPile(10,28);    // base of the grove tree at (8,25)
+rockPile(26,-28);   // NE fence line
+
+/* ---------------- SW: vet pen ---------------- */
+for(let x=-30;x<=-16;x++){V(x,1,8,0xd8d4c8);V(x,2,8,0xc8c4b8);}
+for(let x=-30;x<=-16;x++)for(let y=1;y<=2;y++)if(!(x>=-16&&x===-16)){}
+for(let z=8;z<=26;z++)for(let y=1;y<=2;y++){                            // west/east sides
+  if(!(z>=16&&z<=20&&y<=2&&true)){}                                     // (east gap added below)
+  V(-30,y,z,0xd8d4c8);
+  if(!(z>=16&&z<=20))V(-16,y,z,0xd8d4c8);
+}
+for(let z=8;z<=26;z++)V(-30,2,z,0xc8c4b8);
+for(let x=-30;x<=-16;x++)V(x,2,26,0xc8c4b8);
+for(let z=8;z<=26;z++)for(let y=1;y<=2;y++)if(!(z>=16&&z<=18))V(-23,y,z,0xc8c4b8); // divider
+for(const[px,pz]of[[-29,9],[-24,9],[-29,25],[-24,25]])
+  for(let y=1;y<=6;y++)V(px,y,pz,0x5a5f63,0.8,1,0.8);
+/* v3.1: vet-pen canopy is a near-solid light panel with darker beams —
+   the old (x+z)%2 slat gaps aliased into a white checkerboard from above. */
+for(let x=-29;x<=-24;x++)for(let z=9;z<=25;z++)
+  V(x,6.5,z,0xe9e5d9,1,0.3,1);                                        // near-solid shade panel
+for(const bz of[11,17,23])for(let x=-29;x<=-24;x++)
+  V(x,6.72,bz,0x8f8b7e,1,0.16,0.34);                                  // darker cross beams
+for(let z=9;z<=25;z++)V(-26.5,6.72,z,0x9c988b,0.36,0.16,1);            // ridge beam
+V(-28,1,10,0xf2efe6);V(-27,1,10,0xf2efe6);V(-28,1,11,0xf2efe6);V(-27,2,10.5,0xc0392b,0.5,0.5,0.5);
+
+/* ---------------- keepers (human scale reference, working silhouettes) ----------------
+   v3: boots, legs, shirt, field vest with hi-vis band, cap with brim,
+   posed arms — feeding the rack, checking the vet pen, carrying a bucket. */
+function keeper(x,z,ry,coat,pose){
+  const g=new THREE.Group();
+  const add=(c,sx,sy,sz,px,py,pz,rot)=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),
+      new THREE.MeshLambertMaterial({color:c}));
+    m.scale.set(sx,sy,sz); m.position.set(px,py,pz);
+    if(rot)m.rotation.set(rot[0],rot[1],rot[2]);
+    m.castShadow=true; m.receiveShadow=true; g.add(m); return m;
+  };
+  const SHIRT=0x4a5560, SKIN=0xd9a87c;
+  /* boots + legs */
+  add(0x23272e,0.36,0.35,0.52,-0.22,0.18,0.05);
+  add(0x23272e,0.36,0.35,0.52, 0.22,0.18,0.05);
+  add(0x2e3440,0.30,0.9,0.34,-0.22,0.78,0);
+  add(0x2e3440,0.30,0.9,0.34, 0.22,0.78,0);
+  /* torso: shirt, field vest, hi-vis band, tool belt */
+  add(SHIRT,0.95,1.1,0.55,0,1.78,0);
+  add(coat,1.02,0.82,0.62,0,1.85,0);
+  add(0xffd23f,1.06,0.16,0.66,0,2.0,0);
+  add(0x3a2e20,1.0,0.18,0.6,0,1.28,0);
+  /* head, cap, brim */
+  add(SKIN,0.6,0.62,0.6,0,2.66,0);
+  add(0x8a7a4a,0.68,0.26,0.68,0,2.98,0);
+  add(0x8a7a4a,0.52,0.09,0.26,0,2.88,0.36);
+  if(pose==='feed'){
+    /* leaning over the feed rack, arms forward shovelling hay */
+    g.rotation.x=-0.0;
+    const tl=new THREE.Group(); // lean the upper body forward
+    add(SHIRT,0.26,0.9,0.28,-0.56,1.95,0.5,[1.15,0,0.12]);
+    add(coat,0.26,0.9,0.28, 0.56,1.95,0.5,[1.15,0,-0.12]);
+    add(SKIN,0.24,0.24,0.24,-0.62,1.62,0.98);
+    add(SKIN,0.24,0.24,0.24, 0.62,1.62,0.98);
+    add(0x6e5233,0.16,0.16,1.1,0.62,1.5,1.5,[0.5,0,0]);   // pitchfork shaft
+    add(0x9aa0a8,0.4,0.1,0.3,0.62,1.28,2.0);              // fork tines
+  } else if(pose==='vet'){
+    /* checking the treatment blanket, clipboard in hand */
+    add(SHIRT,0.26,0.85,0.28,-0.62,1.8,0,[0.15,0,0.1]);
+    add(coat,0.26,0.85,0.28, 0.62,1.8,0,[0.15,0,-0.1]);
+    add(SKIN,0.24,0.24,0.24,-0.66,1.34,0.15);
+    add(SKIN,0.24,0.24,0.24, 0.66,1.34,0.15);
+    add(0xf2efe6,0.5,0.62,0.08,0.66,1.25,0.4,[0.5,0,0]); // clipboard
+  } else {
+    /* walking keeper with feed bucket */
+    add(SHIRT,0.26,0.85,0.28,-0.62,1.78,0.08,[0.12,0,0.06]);
+    add(coat,0.26,0.85,0.28, 0.62,1.78,-0.08,[-0.12,0,-0.06]);
+    add(SKIN,0.24,0.24,0.24,-0.66,1.3,0.14);
+    add(SKIN,0.24,0.24,0.24, 0.66,1.3,-0.1);
+    add(0x5a6a74,0.5,0.45,0.5,0.68,0.92,-0.1);           // bucket
+    add(0x3a4a54,0.54,0.1,0.54,0.68,1.16,-0.1);          // bucket rim
+  }
+  g.position.set(x,0.5,z); g.rotation.y=ry; scene.add(g);
+}
+keeper(-22,-24.2,Math.PI,0x3f7d5a,'feed');          // shovelling hay at the feed rack
+keeper(-25.5,11,-Math.PI/2,0x8a5a3a,'vet');         // clipboard check at the vet pen
+keeper(5,0.5,2.6,0x3f7d5a,'walk');                  // walking the hub path with a bucket
+
+/* ---------------- gate lantern post (night light source) ---------------- */
+V(7,1.5,1.5,0x5a4326,0.24,3,0.24);
+V(7,3.15,1.5,0x3a2e20,0.6,0.16,0.6);
+V(7,3.5,1.5,0xffc06a,0.42,0.55,0.42);
+V(7,3.85,1.5,0x3a2e20,0.55,0.16,0.55);
+
+/* ---------------- build static world mesh ---------------- */
+const worldMat=new THREE.MeshLambertMaterial();
+const worldMesh=new THREE.InstancedMesh(BOX,worldMat,VOX.length);
+worldMesh.castShadow=worldMesh.receiveShadow=true;
+  VOX.forEach((v,i)=>{M.makeScale(v.sx,v.sy,v.sz);M.setPosition(v.x,v.y,v.z);
+  worldMesh.setMatrixAt(i,M);worldMesh.setColorAt(i,C.set(v.c));});
+worldMesh.instanceMatrix.needsUpdate=true;
+scene.add(worldMesh);
+
+/* ---------------- animated water ---------------- */
+const waterMat=new THREE.MeshPhongMaterial({transparent:true,opacity:0.82,shininess:60,specular:0x557799});
+const waterMesh=new THREE.InstancedMesh(BOX,waterMat,waterV.length);
+waterV.forEach((v,i)=>{M.makeScale(0.98,v.sy,0.98);M.setPosition(v.x,v.y,v.z);
+  waterMesh.setMatrixAt(i,M);waterMesh.setColorAt(i,C.set(v.c));});
+scene.add(waterMesh);
+
+/* ==========================================================================
+   ARTICULATED VOXEL ELEPHANTS
+   Local grid: 1 unit = 0.5 m. Trunk at +z. Parts are InstancedMeshes under
+   pivot Groups so legs/trunk/ears/tail can be posed every frame.
+   ========================================================================== */
+const ELEPHANT_MAT=new THREE.MeshLambertMaterial();
+function buildElephantA(tint,bellyC){
+  const root=new THREE.Group(), parts={};
+  const jit=(c,a=0.05)=>{C.set(c);C.offsetHSL(0,0,(Math.random()-0.5)*a);return C.clone();};
+  function fill(a,x0,x1,y0,y1,z0,z1,c){
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)a.push({x,y,z,c:jit(c)});
+  }
+  function makePart(entries,parent){
+    const g=new THREE.Group();
+    const im=new THREE.InstancedMesh(BOX,ELEPHANT_MAT,entries.length);
+    entries.forEach((e,i)=>{const s=e.s||1;Q4.identity();S3.set(s,s,s);TMPV.set(e.x,e.y,e.z);
+      M.compose(TMPV,Q4,S3);im.setMatrixAt(i,M);im.setColorAt(i,e.c);});
+    im.castShadow=im.receiveShadow=true;g.add(im);(parent||root).add(g);return g;
+  }
+  /* body: 12-unit length, shoulder hump, hanging belly, head, cranium */
+  const body=[];
+  fill(body,-2,2,3.5,5.5,-5,3,tint);
+  fill(body,-1,1,6.5,6.5,-1,1,tint);          // shoulder hump
+  fill(body,-1,1,6.5,6.5,-5,-4,tint);         // rump
+  fill(body,-1,1,2.5,2.5,-4,2,bellyC);        // belly
+  fill(body,-1,1,3.5,6.5,4,6,tint);           // head
+  fill(body,0,0,7,7,4.5,5.5,tint);            // cranium dome
+  parts.body=makePart(body);
+  /* eyes */
+  makePart([{x:1.02,y:5.6,z:6.45,c:jit(0x1c1c22,0),s:0.32},
+            {x:-1.02,y:5.6,z:6.45,c:jit(0x1c1c22,0),s:0.32}]);
+  /* tusks */
+  const tk=[];for(const sx of[1,-1])tk.push({x:sx*1.1,y:3.1,z:7,c:jit(0xe9e3d2,0.02),s:0.5},
+                                            {x:sx*1.15,y:2.9,z:7.6,c:jit(0xf2ecdb,0.02),s:0.34});
+  makePart(tk);
+  /* legs — pivot at hip, toe cubes on leading bottom edge */
+  const legE=()=>{const a=[];
+    for(const dx of[-0.5,0.5])for(const dz of[-0.5,0.5])for(const dy of[-2.5,-1.5,-0.5])
+      a.push({x:dx,y:dy,z:dz,c:jit(tint)});
+    for(const dx of[-0.5,0.5])a.push({x:dx,y:-2.6,z:1.05,c:jit(0xcfc9bb,0.02),s:0.4});
+    return a;};
+  parts.legs={fl:makePart(legE()),fr:makePart(legE()),rl:makePart(legE()),rr:makePart(legE())};
+  parts.legs.fl.position.set(1.5,3,1.6);  parts.legs.fr.position.set(-1.5,3,1.6);
+  parts.legs.rl.position.set(1.5,3,-3.6); parts.legs.rr.position.set(-1.5,3,-3.6);
+  /* ears — hinged at head sides, tapered outer column */
+  const earE=side=>{const a=[];
+    for(const x of[0.55,1.55])for(let y=-2;y<=2;y++){
+      if(x>1&&Math.abs(y)>1)continue;
+      a.push({x:side*x,y,z:0,c:jit(tint,0.08)});}
+    return a;};
+  parts.earR=makePart(earE(1));  parts.earR.position.set(1.5,5,3.2);
+  parts.earL=makePart(earE(-1)); parts.earL.position.set(-1.5,5,3.2);
+  /* trunk — 5-segment nested chain for real curling */
+  const segE=s=>[
+    {x:-0.5,y:-0.5,z:0,c:jit(tint),s},{x:0.5,y:-0.5,z:0,c:jit(tint),s},
+    {x:-0.5,y:0.5,z:0,c:jit(tint),s},{x:0.5,y:0.5,z:0,c:jit(tint),s}];
+  const trunk=[];let par=null;
+  for(let i=0;i<5;i++){
+    const g=makePart(segE(1-0.09*i),par||root);
+    g.position.set(0,i===0?4.6:-1,i===0?7:0);
+    trunk.push(g);par=g;
+  }
+  parts.trunk=trunk;
+  parts.tip=new THREE.Object3D();parts.tip.position.set(0,-0.6,0);par.add(parts.tip);
+  /* tail */
+  parts.tail=makePart([
+    {x:0,y:-0.5,z:0,c:jit(tint),s:0.6},{x:0,y:-1.4,z:0,c:jit(tint),s:0.5},
+    {x:0,y:-2.2,z:0,c:jit(0x3a3a40,0.02),s:0.42}]);
+  parts.tail.position.set(0,5.5,-6.2);
+  return {root,legs:parts.legs,earL:parts.earL,earR:parts.earR,trunk,tip:parts.tip,tail:parts.tail};
+}
+
+const bull=buildElephantA(0x8f9296,0xa9abad); bull.root.scale.setScalar(0.85); scene.add(bull.root);
+const cow =buildElephantA(0x9b958c,0xb3aca0); cow.root.scale.setScalar(0.75);  scene.add(cow.root);
+const calf=buildElephantA(0xa3a6aa,0xbcbfc2); calf.root.scale.setScalar(0.45); scene.add(calf.root);
+
+/* place the rehabilitation diorama: bull wading at the waterhole edge,
+   cow and calf at the mud wallow. Feet sit on the shelf/wallow surface. */
+bull.root.position.set(13,0.3,-7);
+bull.root.rotation.y=Math.atan2(17-13,-13+7);            // face the pond
+cow.root.position.set(3.5,0.35,-20);
+cow.root.rotation.y=Math.atan2(17-3.5,-13+20);           // face the waterhole
+calf.root.position.set(5.8,0.35,-17.5);
+calf.root.rotation.y=Math.atan2(3.5-5.8,-20+17.5);       // face the cow
+const HALF_A=[[bull,0],[cow,2.1],[calf,4.2]];
+function idleHalfA(t){
+  for(const[e,ph]of HALF_A){
+    e.legs.fl.rotation.x=Math.sin(t*0.7+ph)*0.035;
+    e.legs.rr.rotation.x=Math.sin(t*0.7+ph)*0.035;
+    e.legs.fr.rotation.x=Math.sin(t*0.7+ph+Math.PI)*0.035;
+    e.legs.rl.rotation.x=Math.sin(t*0.7+ph+Math.PI)*0.035;
+    for(let i=0;i<e.trunk.length;i++){
+      e.trunk[i].rotation.x=0.06*Math.sin(t*0.9+ph+i*0.5);
+      e.trunk[i].rotation.y=0.05*Math.sin(t*0.6+ph+i*0.4);
+    }
+    e.earL.rotation.y=0.10*Math.sin(t*1.3+ph);
+    e.earR.rotation.y=-0.10*Math.sin(t*1.3+ph+0.6);
+    e.tail.rotation.z=0.16*Math.sin(t*2.2+ph);
+    e.tail.rotation.x=0.07*Math.sin(t*1.1+ph);
+    e.root.position.y+=0;                                 // ground contact fixed
+  }
+}
+
+/* bull's rehabilitation circuit: feed yard -> hub -> waterhole edge -> back,
+   following the 7-block path network */
+const loop=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-21,0.5,-24),new THREE.Vector3(-21,0.5,-9),
+  new THREE.Vector3(-16,0.5,0),new THREE.Vector3(-4,0.5,0),
+  new THREE.Vector3(4,0.5,-4),new THREE.Vector3(9,0.5,-11),
+  new THREE.Vector3(4,0.5,-5),new THREE.Vector3(-8,0.5,-1),
+  new THREE.Vector3(-16,0.5,-2),new THREE.Vector3(-20,0.5,-9)
+],true,'catmullrom',0.35);
+const loopLen=loop.getLength();
+
+/* ---------------- splash particles ---------------- */
+const SPN=140;
+const spPos=new Float32Array(SPN*3).fill(-999), spVel=new Float32Array(SPN*3),
+      spLife=new Float32Array(SPN);
+const spGeo=new THREE.BufferGeometry();
+spGeo.setAttribute('position',new THREE.BufferAttribute(spPos,3));
+const splash=new THREE.Points(spGeo,new THREE.PointsMaterial(
+  {color:0xd8f0fa,size:0.45,transparent:true,opacity:0.95}));
+scene.add(splash);
+let spCur=0;
+function emit(o,n){
+  for(let k=0;k<n;k++){
+    const i=spCur;spCur=(spCur+1)%SPN;
+    spPos[i*3]=o.x+(Math.random()-0.5)*0.6;
+    spPos[i*3+1]=o.y+(Math.random()-0.5)*0.3;
+    spPos[i*3+2]=o.z+(Math.random()-0.5)*0.6;
+    spVel[i*3]=(Math.random()-0.5)*3;spVel[i*3+1]=3.5+Math.random()*3;spVel[i*3+2]=(Math.random()-0.5)*3;
+    spLife[i]=0.8+Math.random()*0.5;
+  }
+}
+
+/* ---------------- birds ---------------- */
+const birds=[];
+for(let i=0;i<3;i++){
+  const g=new THREE.Group();
+  const bm=new THREE.Mesh(BOX,new THREE.MeshLambertMaterial({color:0x2a2a30}));bm.scale.setScalar(0.5);g.add(bm);
+  const wl=new THREE.Mesh(BOX,new THREE.MeshLambertMaterial({color:0xe8e8ee}));wl.scale.set(0.9,0.15,0.5);wl
+.position.set(-1.15,0,0);
+  g.add(wl);
+  const wr=new THREE.Mesh(BOX,new THREE.MeshLambertMaterial({color:0xf2f2f8}));
+  wr.scale.set(0.9,0.15,0.5);wr.position.set(1.15,0,0);g.add(wr);
+  g.position.set((Math.random()-0.5)*30,16+Math.random()*6,(Math.random()-0.5)*30);
+  g.rotation.y=Math.random()*Math.PI*2;
+  scene.add(g);
+  birds.push({g:g,wl:wl,wr:wr,phase:Math.random()*Math.PI*2,
+              spd:0.18+Math.random()*0.14,rad:16+Math.random()*16,
+              yc:g.position.y,cx:(Math.random()-0.5)*12,cz:(Math.random()-0.5)*12});
+}
+
+/* ============================================================
+   SAFE REFERENCES (in case any of the above names differ)
+   ============================================================ */
+const S     = (typeof scene   !== 'undefined' && scene)   ? scene   : new THREE.Scene();
+const CAM   = (typeof camera  !== 'undefined' && camera)  ? camera  : new THREE.PerspectiveCamera(55,1,0.1,900);
+const REN   = (typeof renderer!== 'undefined' && renderer)? renderer: new THREE.WebGLRenderer({antialias:true});
+const BOXG  = (typeof BOX     !== 'undefined' && BOX)     ? BOX     : new THREE.BoxGeometry(1,1,1);
+S.background = S.background || new THREE.Color(0x8fc4e8);
+if(!S.fog) S.fog = new THREE.Fog(0x9fd0ea, 70, 260);
+REN.shadowMap.enabled = true;
+REN.shadowMap.type = THREE.PCFSoftShadowMap;
+
+/* ---------------- lighting ---------------- */
+let HEMI, SUN;
+if(typeof hemi !== 'undefined' && hemi){ HEMI = hemi; }
+else if(typeof hemiLight !== 'undefined' && hemiLight){ HEMI = hemiLight; }
+else { HEMI = new THREE.HemisphereLight(0xa8d4ff,0x4b3a26,0.65); S.add(HEMI); }
+if(typeof sun !== 'undefined' && sun){ SUN = sun; }
+else if(typeof dirLight !== 'undefined' && dirLight){ SUN = dirLight; }
+else {
+  SUN = new THREE.DirectionalLight(0xfff2d0,1.0);
+  SUN.position.set(48,70,26);
+  SUN.castShadow = true;
+  SUN.shadow.mapSize.set(1024,1024);
+  SUN.shadow.camera.left=-70; SUN.shadow.camera.right=70;
+  SUN.shadow.camera.top=70;   SUN.shadow.camera.bottom=-70;
+  SUN.shadow.camera.far=260;
+  S.add(SUN); S.add(SUN.target);
+}
+if(typeof ambient !== 'undefined' && ambient) var AMB = ambient;
+if(!AMB){ AMB = new THREE.AmbientLight(0x334455,0.35); S.add(AMB); }
+
+/* ============================================================
+   VOXEL HELPERS
+   ============================================================ */
+function vox(color,w,h,d,x,y,z,parent){
+  const m=new THREE.Mesh(BOXG,new THREE.MeshLambertMaterial({color:color}));
+  m.scale.set(w,h,d); m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true;
+  (parent||S).add(m);
+  return m;
+}
+const SKIN=[0x8d939b,0x7f858d,0x9aa0a8,0x767c85];
+const DARK=0x5f656d, TUSK=0xf1e9d4, EYE=0x241f1c, TAG=0xe2a233, BLANKET=0x2f7d5c;
+
+/* ============================================================
+   ELEPHANT BUILDER
+   v3: no armor-plate slab. Only animals built with blanket=true wear
+   a low-profile draped canvas over the back with hanging side flaps;
+   every animal carries a small orange ear tag as the rehab marker.
+   ============================================================ */
+function buildElephant(scale,tint,blanket){
+  const root=new THREE.Group();
+  const body=new THREE.Group(); root.add(body);
+  const skin = tint || SKIN[(Math.random()*SKIN.length)|0];
+
+  vox(skin,3.2,2.5,5.0,0,3.4,0,body);                 // torso
+  vox(skin,2.6,1.9,1.6,0,3.5,2.4,body);              // shoulders
+
+  if(blanket){
+    /* cloth-like drape: thin top panel hugging the back, side flaps
+       hanging down, muted field-canvas colour, trim hems — low profile
+       so the shoulder hump and back silhouette still read */
+    const CV=0x55654d, CV2=0x4a5943, TRIM=0x7a4632;
+    vox(CV,2.9,0.24,4.3,0,4.74,-0.1,body);                       // back panel
+    vox(CV2,2.5,0.2,1.0,0,4.82,-0.9,body);                       // fold over hump
+    vox(CV,0.16,1.35,4.0, 1.64,4.05,-0.1,body);                  // right flap
+    vox(CV,0.16,1.35,4.0,-1.64,4.05,-0.1,body);                  // left flap
+    vox(TRIM,0.18,0.2,4.0, 1.65,3.32,-0.1,body);                 // hem trim
+    vox(TRIM,0.18,0.2,4.0,-1.65,3.32,-0.1,body);
+    vox(TRIM,2.9,0.2,0.18,0,4.7,2.02,body);                      // front hem
+  }
+
+  /* head */
+  const head=new THREE.Group(); head.position.set(0,3.95,2.5); body.add(head);
+  vox(skin,2.25,2.0,2.0,0,0,0,head);
+  const earL=new THREE.Group(), earR=new THREE.Group();
+  earL.position.set(-1.05,0.15,-0.2); earR.position.set(1.05,0.15,-0.2);
+  head.add(earL); head.add(earR);
+  vox(skin,0.28,1.85,1.55,-0.55,0,-0.35,earL);
+  vox(skin,0.28,1.85,1.55, 0.55,0,-0.35,earR);
+  /* small orange rehab ear tag — readable marker, not a slab */
+  vox(TAG,0.16,0.36,0.1,-0.72,0.72,-0.85,earL);
+  vox(0x3a3a40,0.1,0.12,0.12,-0.66,0.9,-0.8,earL);
+  vox(TAG,0.16,0.36,0.1, 0.72,0.72,-0.85,earR);
+  vox(0x3a3a40,0.1,0.12,0.12, 0.66,0.9,-0.8,earR);
+  vox(EYE,0.24,0.24,0.14,-0.72,0.35,0.85,head);
+  vox(EYE,0.24,0.24,0.14, 0.72,0.35,0.85,head);
+  vox(TUSK,0.26,0.26,1.35,-0.55,-0.75,1.25,head);
+  vox(TUSK,0.26,0.26,1.35, 0.55,-0.75,1.25,head);
+
+  /* trunk chain */
+  const trunk=[]; let parent=head;
+  for(let i=0;i<6;i++){
+    const seg=new THREE.Group();
+    seg.position.set(0, i===0?-0.55:-0.62, i===0?0.95:0.02);
+    const w=0.78-i*0.08;
+    vox(skin,w,w,0.68,0,-0.32,0,seg);
+    parent.add(seg); parent=seg; trunk.push(seg);
+  }
+
+  /* tail chain */
+  const tail=[]; parent=body;
+  for(let i=0;i<3;i++){
+    const seg=new THREE.Group();
+    seg.position.set(0, i===0?0.4:-0.7, i===0?-2.5:-0.02);
+    const w=0.36-i*0.07;
+    vox(i===2?DARK:skin,w,w,0.6,0,-0.28,0,seg);
+    parent.add(seg); parent=seg; tail.push(seg);
+  }
+
+  /* legs */
+  const legs=[];
+  const lp=[[ -1.15,1.5],[1.15,1.5],[-1.15,-1.5],[1.15,-1.5]];
+  for(let i=0;i<4;i++){
+    const p=new THREE.Group(); p.position.set(lp[i][0],2.6,lp[i][1]); body.add(p);
+    vox(skin,0.95,2.7,0.95,0,-1.35,0,p);
+    vox(DARK,1.0,0.35,1.0,0,-2.62,0,p);
+    legs.push(p);
+  }
+
+  root.scale.setScalar(scale);
+  S.add(root);
+  return {root:root,body:body,head:head,earL:earL,earR:earR,trunk:trunk,tail:tail,legs:legs};
+}
+
+/* ============================================================
+   HERD
+   ============================================================ */
+const ELEPHANTS=[];
+const TREATS=[];
+const MIST=[];
+const WATER_SPOT={x:15,z:-6};
+
+function spawnElephant(x,z,scale,blanket){
+  const b=buildElephant(scale||1,null,!!blanket);
+  const e={
+    root:b.root, body:b.body, head:b.head, earL:b.earL, earR:b.earR,
+    trunk:b.trunk, tail:b.tail, legs:b.legs,
+    pos:new THREE.Vector3(x||((Math.random()-0.5)*30),0,z||((Math.random()-0.5)*30)),
+    tx:0, tz:0, goal:null, think:Math.random()*3,
+    speed:1.5+Math.random()*1.1, phase:Math.random()*Math.PI*2,
+    hunger:0.15+Math.random()*0.3, thirst:0.1+Math.random()*0.3,
+    health:0.55+Math.random()*0.3, age:0,
+    heading:Math.random()*Math.PI*2, moving:false, drink:0, eat:0, name:''
+  };
+  if(blanket) e.name='rehab';
+  e.tx=e.pos.x; e.tz=e.pos.z;
+  ELEPHANTS.push(e);
+  return e;
+}
+/* the first animal is the rehabilitation case: it alone wears the canvas drape */
+for(let i=0;i<5;i++) spawnElephant((Math.random()-0.5)*34,(Math.random()-0.5)*34,0.85+Math.random()*0.5,i===0);
+
+/* ---------------- treats (feed bundles) ---------------- */
+function dropTreat(x,z){
+  const g=new THREE.Group();
+  vox(0x7bbf4a,1.5,0.5,1.5,0,0.25,0,g);
+  vox(0xd9c25a,0.5,0.6,0.5,0.3,0.6,-0.2,g);
+  vox(0xc46a3a,0.45,0.5,0.45,-0.4,0.55,0.3,g);
+  g.position.set(x,0,z); g.rotation.y=Math.random()*Math.PI;
+  S.add(g);
+  TREATS.push({g:g,x:x,z:z});
+  burst(x,1.2,z,0xc8e07a,10);
+}
+
+/* ---------------- mist / dust puffs ---------------- */
+function burst(x,y,z,color,n){
+  for(let i=0;i<n;i++){
+    const m=new THREE.Mesh(BOXG,new THREE.MeshLambertMaterial({color:color,transparent:true,opacity:0.9}));
+    const s=0.2+Math.random()*0.4; m.scale.setScalar(s);
+    m.position.set(x+(Math.random()-0.5),y+(Math.random()-0.5)*0.6,z+(Math.random()-0.5));
+    S.add(m);
+    MIST.push({m:m,vx:(Math.random()-0.5)*2.4,vy:1.4+Math.random()*2.2,vz:(Math.random()-0.5)*2.4,
+               life:0.7+Math.random()*0.7,max:1.4});
+  }
+}
+
+/* ============================================================
+   WATER (ripple-animated)
+   ============================================================ */
+let WATER;
+if(typeof waterMesh !== 'undefined' && waterMesh){ WATER = waterMesh; }
+else if(typeof water !== 'undefined' && water){ WATER = water; }
+else {
+  WATER = new THREE.Mesh(
+    new THREE.PlaneGeometry(26,18,52,34),
+    new THREE.MeshLambertMaterial({color:0x2e80a8,transparent:true,opacity:0.85})
+  );
+  WATER.rotation.x=-Math.PI/2;
+  WATER.position.set(WATER_SPOT.x,0.28,WATER_SPOT.z);
+  WATER.receiveShadow=true;
+  S.add(WATER);
+}
+/* waterMesh shares its BoxGeometry with the whole world bake; clone it so
+   updateWater's ripples deform only the water, not the terrain cubes.
+   v3: ripples are a gentle vertical bob (small amplitude) so grazing
+   angles read as one calm water surface, not a folded tarp. */
+WATER.geometry = WATER.geometry.clone();
+const WBASE = Float32Array.from(WATER.geometry.attributes.position.array);
+function updateWater(t){
+  const pos=WATER.geometry.attributes.position;
+  const a=pos.array;
+  for(let i=0;i<a.length;i+=3){
+    const x=WBASE[i], y=WBASE[i+1];
+    a[i+1]=WBASE[i+1]+Math.sin(x*0.55+t*1.4)*0.055
+                    +Math.cos(y*0.7+t*1.0)*0.045
+                    +Math.sin((x+y)*0.35+t*0.6)*0.03;
+  }
+  pos.needsUpdate=true;
+  WATER.material.opacity = 0.82 + Math.sin(t*0.5)*0.03;
+}
+
+/* ============================================================
+   CAMERA CONTROLS (orbit + pan + zoom, damped)
+   ============================================================ */
+const VIEW={
+  theta:0.95, phi:1.02, dist:62,
+  tTheta:0.95, tPhi:1.02, tDist:62,
+  target:new THREE.Vector3(0,4,0), tTarget:new THREE.Vector3(0,4,0)
+};
+(function initControls(){
+  const el=REN.domElement, ptrs=new Map();
+  let lastX=0,lastY=0,pinch=0;
+  el.addEventListener('pointerdown',e=>{
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    lastX=e.clientX; lastY=e.clientY;
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===2){
+      const p=[...ptrs.values()];
+      const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+      if(pinch) VIEW.tDist=THREE.MathUtils.clamp(VIEW.tDist*(pinch/d),14,170);
+      pinch=d;
+      return;
+    }
+    const dx=e.clientX-lastX, dy=e.clientY-lastY;
+    lastX=e.clientX; lastY=e.clientY;
+    if(e.shiftKey||e.buttons===2){
+      const k=VIEW.dist*0.0016;
+      const cs=Math.cos(VIEW.theta), sn=Math.sin(VIEW.theta);
+      VIEW.tTarget.x-= (dx*cs - dy*sn)*k;
+      VIEW.tTarget.z-= (dx*sn + dy*cs)*k;
+    } else {
+      VIEW.tTheta-=dx*0.006;
+      VIEW.tPhi=THREE.MathUtils.clamp(VIEW.tPhi-dy*0.005,0.12,1.52);
+    }
+  });
+  const up=e=>{ ptrs.delete(e.pointerId); pinch=0; };
+  el.addEventListener('pointerup',up);
+  el.addEventListener('pointercancel',up);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('wheel',e=>{
+    e.preventDefault();
+    VIEW.tDist=THREE.MathUtils.clamp(VIEW.tDist*(1+Math.sign(e.deltaY)*0.12),14,170);
+  },{passive:false});
+  window.addEventListener('keydown',e=>{
+    const s=4;
+    if(e.key==='ArrowLeft')  VIEW.tTheta-=0.09;
+    if(e.key==='ArrowRight') VIEW.tTheta+=0.09;
+    if(e.key==='ArrowUp')    VIEW.tPhi=Math.max(0.12,VIEW.tPhi-0.06);
+    if(e.key==='ArrowDown')  VIEW.tPhi=Math.min(1.52,VIEW.tPhi+0.06);
+    if(e.key==='w') VIEW.tTarget.z-=s*Math.cos(VIEW.theta);
+    if(e.key==='s') VIEW.tTarget.z+=s*Math.cos(VIEW.theta);
+    if(e.key==='a') VIEW.tTarget.x-=s*Math.cos(VIEW.theta+Math.PI/2);
+    if(e.key==='d') VIEW.tTarget.x+=s*Math.cos(VIEW.theta-Math.PI/2);
+    if(e.key==='r') resetView();
+  });
+})();
+function resetView(){
+  VIEW.tTheta=0.95; VIEW.tPhi=1.02; VIEW.tDist=62; VIEW.tTarget.set(0,4,0);
+}
+function updateCamera(){
+  VIEW.theta += (VIEW.tTheta-VIEW.theta)*0.12;
+  VIEW.phi   += (VIEW.tPhi  -VIEW.phi  )*0.12;
+  VIEW.dist  += (VIEW.tDist -VIEW.dist )*0.10;
+  VIEW.target.lerp(VIEW.tTarget,0.12);
+  const sp=Math.sin(VIEW.phi), cp=Math.cos(VIEW.phi);
+  CAM.position.set(
+    VIEW.target.x + VIEW.dist*sp*Math.sin(VIEW.theta),
+    VIEW.target.y + VIEW.dist*cp,
+    VIEW.target.z + VIEW.dist*sp*Math.cos(VIEW.theta)
+  );
+  CAM.lookAt(VIEW.target);
+}
+
+/* ============================================================
+   UI OVERLAY
+   ============================================================ */
+const WORLD={night:false,feed:0,toastT:0,toast:''};
+const hud=(function(){
+  const st=document.createElement('style');
+  st.textContent=`
+   #voxui{position:fixed;inset:0;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;color:#eaf4ff;z-index:10}
+   .panel{position:absolute;background:rgba(12,20,28,.72);border:1px solid rgba(150,210,255,.28);
+          border-radius:12px;padding:12px 14px;backdrop-filter:blur(6px);pointer-events:auto;
+          box-shadow:0 8px 26px rgba(0,0,0,.35)}
+   #voxui .tl{left:14px;top:14px;max-width:280px}
+   #voxui h1{margin:0 0 4px;font-size:16px;letter-spacing:.4px;color:#ffd88a}
+   #voxui .sub{font-size:11px;opacity:.75;margin-bottom:8px;line-height:1.5}
+   .stat{display:flex;justify-content:space-between;font-size:12px;padding:2px 0}
+   .stat b{color:#8fe0b0;font-weight:600}
+   .bar{height:6px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:3px}
+   .bar>i{display:block;height:100%;background:linear-gradient(90deg,#e0a13a,#8fe0b0);width:50%;transition:width .3s}
+   #voxbtns{right:14px;top:14px;display:flex;flex-direction:column;gap:7px;width:172px}
+   #voxbtns button{pointer-events:auto;cursor:pointer;font:600 12px "Segoe UI",system-ui,sans-serif;
+     color:#0d1a24;background:linear-gradient(180deg,#9fdcff,#63b6e0);border:0;border-radius:8px;
+     padding:8px 10px;text-align:left;transition:transform .08s,filter .15s}
+   #voxbtns button:hover{filter:brightness(1.1)} #voxbtns button:active{transform:scale(.97)}
+   #voxbtns button.warm{background:linear-gradient(180deg,#ffd98a,#e0a13a)}
+   #voxbtns button.dark{background:linear-gradient(180deg,#8b9bd6,#4a5896);color:#f2f6ff}
+   #hint{left:14px;bottom:14px;font-size:11px;opacity:.8;line-height:1.6;max-width:330px}
+   #toast{left:50%;transform:translateX(-50%);bottom:64px;font-size:13px;font-weight:600;
+          color:#ffe6ae;opacity:0;transition:opacity .25s;white-space:nowrap}
+   @media(max-width:640px){#voxbtns{width:132px}#voxui .tl{max-width:190px}#hint{display:none}}
+  `;
+  document.head.appendChild(st);
+
+  const root=document.createElement('div'); root.id='voxui';
+  root.innerHTML=`
+   <div class="panel tl">
+     <h1>Baobab Voxel Sanctuary</h1>
+     <div class="sub">Elephant rehabilitation enclosure &mdash; keep the herd fed, watered and wild. 1 block = 0.5 m; adult bull &asymp; 3.2 m at the shoulder.</div>
+     <div class="stat"><span>Herd</span><b id="s-h">0</b></div>
+     <div class="stat"><span>Avg. condition</span><b id="s-c">0%</b></div>
+     <div class="bar"><i id="s-cb"></i></div>
+     <div class="stat" style="margin-top:6px"><span>Feed stores</span><b id="s-f">0</b></div>
+     <div class="stat"><span>Time</span><b id="s-t">Day</b></div>
+   </div>
+   <div id="voxbtns" class="panel">
+     <button class="warm" id="b-feed">Drop feed bundle</button>
+     <button id="b-add">Admit new elephant</button>
+     <button id="b-mist">Mist the herd</button>
+     <button class="dark" id="b-night">Toggle day / night</button>
+     <button id="b-view">Reset camera</button>
+   </div>
+   <div id="hint" class="panel">
+     Drag to orbit &middot; Shift+drag or right-drag to pan &middot; wheel or pinch to zoom &middot;
+     arrows to orbit, WASD to pan, R to reset view.
+   </div>
+   <div id="toast" class="panel"></div>`;
+  document.body.appendChild(root);
+
+  const $=id=>document.getElementById(id);
+  $('b-feed').onclick =()=>{ for(let i=0;i<3;i++) dropTreat((Math.random()-0.5)*30,(Math.random()-0.5)*30); WORLD.feed+=3; toast('Feed bundles dropped'); };
+  $('b-add').onclick  =()=>{ if(ELEPHANTS.length>=16){toast('Enclosure is at capacity');return;}
+                             const e=spawnElephant((Math.random()-0.5)*44,(Math.random()-0.5)*44,0.8+Math.random()*0.5,false);
+                             e.health=0.45; toast('New elephant admitted to the herd'); };
+  $('b-mist').onclick =()=>{ ELEPHANTS.forEach(e=>burst(e.pos.x,5.5,e.pos.z,0xdff3ff,8)); toast('Misting cycle started'); };
+  $('b-night').onclick=()=>{ WORLD.night=!WORLD.night; toast(WORLD.night?'Night lights on':'Sunrise at the sanctuary'); };
+  $('b-view').onclick =()=>{ resetView(); };
+
+  return {h:$('s-h'),c:$('s-c'),cb:$('s-cb'),f:$('s-f'),t:$('s-t'),toast:$('toast')};
+})();
+function toast(msg){ WORLD.toast=msg; WORLD.toastT=2.4; hud.toast.textContent=msg; hud.toast.style.opacity='1'; }
+
+/* ============================================================
+   HERD BEHAVIOUR + ANIMATION
+   ============================================================ */
+function lerpAngle(a,b,k){
+  let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+  return a+d*k;
+}
+function updateElephant(e,dt,t){
+  e.age+=dt;
+  e.hunger=Math.min(1,e.hunger+dt*0.02);
+  e.thirst=Math.min(1,e.thirst+dt*0.028);
+  e.think-=dt;
+
+  if(e.think<=0){
+    e.think=1.8+Math.random()*2.6;
+    e.goal=null;
+    if(e.hunger>0.45 && TREATS.length){
+      let best=null,bd=1e9;
+      for(const tr of TREATS){
+        const d=(tr.x-e.pos.x)*(tr.x-e.pos.x)+(tr.z-e.pos.z)*(tr.z-e.pos.z);
+        if(d<bd){bd=d;best=tr;}
+      }
+      if(best){ e.tx=best.x; e.tz=best.z; e.goal=best; }
+    }
+    if(!e.goal && e.thirst>0.5){
+      e.tx=WATER_SPOT.x+(Math.random()-0.5)*4;
+      e.tz=WATER_SPOT.z+11+Math.random()*3;
+      e.goal='water';
+    }
+    if(Math.random()<0.3){
+      e.tx=(Math.random()-0.5)*40; e.tz=(Math.random()-0.5)*40; e.goal=null;
+    }
+  }
+
+  /* steering */
+  let dx=e.tx-e.pos.x, dz=e.tz-e.pos.z;
+  let dist=Math.hypot(dx,dz);
+  const arrive=(e.goal==='water')?3.0:2.2;
+  let speed=(WORLD.night?0.45:1.0)*e.speed;
+
+  /* separation from neighbours */
+  for(const o of ELEPHANTS){
+    if(o===e) continue;
+    const ox=e.pos.x-o.pos.x, oz=e.pos.z-o.pos.z;
+    const d2=ox*ox+oz*oz;
+    if(d2<49 && d2>0.001){
+      const d=Math.sqrt(d2), f=(7-d)/7*2.4;
+      dx+=ox/d*f; dz+=oz/d*f;
+    }
+  }
+
+  /* keep inside enclosure */
+  const r=Math.hypot(e.pos.x,e.pos.z);
+  if(r>46){ dx-=e.pos.x/r*(r-46)*0.6; dz-=e.pos.z/r*(r-46)*0.6; }
+
+  e.moving=dist>arrive && Math.hypot(dx,dz)>0.001;
+  if(e.moving){
+    const l=Math.hypot(dx,dz)||1;
+    e.pos.x+=dx/l*speed*dt; e.pos.z+=dz/l*speed*dt;
+    e.heading=lerpAngle(e.heading,Math.atan2(dx,dz),Math.min(1,3.2*dt));
+    /* footfall dust — movement reads at habitat scale */
+    if(Math.random()<dt*1.3) burst(e.pos.x+(Math.random()-0.5)*1.4,0.45,e.pos.z+(Math.random()-0.5)*1.4,0xb59a6a,1);
+  }
+  e.root.position.set(e.pos.x,0,e.pos.z);
+  e.root.rotation.y=e.heading;
+
+  /* eating / drinking */
+  let targetDrink=0, targetEat=0;
+  if(e.goal==='water' && dist<arrive){
+    targetDrink=1;
+    e.thirst=Math.max(0,e.thirst-dt*0.55);
+    if(Math.random()<dt*4) burst(e.pos.x+Math.sin(e.heading)*2.6,0.7,e.pos.z+Math.cos(e.heading)*2.6,0xbfe6f5,1);
+  }
+  if(e.goal && e.goal.x!==undefined && dist<arrive){
+    targetEat=1;
+    e.eat+=dt;
+    if(e.eat>1.4){
+      e.eat=0; e.hunger=0; e.health=Math.min(1,e.health+0.09);
+      const i=TREATS.indexOf(e.goal);
+      if(i>=0){ S.remove(TREATS[i].g); TREATS.splice(i,1); WORLD.feed=Math.max(0,WORLD.feed-1);
+                burst(e.pos.x,2.4,e.pos.z,0xa8d96a,6); }
+      e.goal=null;
+    }
+  }
+  e.drink+= (targetDrink-e.drink)*Math.min(1,2.4*dt);
+  const eatAmt = targetEat?1:0;
+  e.head.rotation.x += ((e.drink*0.85+eatAmt*0.75)-e.head.rotation.x)*Math.min(1,3*dt);
+
+  /* gait */
+  const sp=e.moving?speed:0;
+  e.phase+=dt*(2.2+sp*3.4);
+  const amp=e.moving?0.42:0.06;
+  for(let i=0;i<4;i++){
+    const off=(i===0||i===3)?0:Math.PI;
+    e.legs[i].rotation.x=Math.sin(e.phase+off)*amp;
+    e.legs[i].position.y=2.6+Math.max(0,Math.sin(e.phase+off))*amp*0.25;
+  }
+  e.body.position.y=Math.sin(e.phase*2)*0.07*(e.moving?1:0.3);
+  e.body.rotation.z=Math.sin(e.phase)*0.02*(e.moving?1:0.2);
+
+  /* ears, trunk, tail */
+  const flap=Math.sin(t*1.7+e.phase*0.6);
+  e.earL.rotation.y=-0.25+flap*0.28;
+  e.earR.rotation.y= 0.25-flap*0.28;
+  e.earL.rotation.x=flap*0.08; e.earR.rotation.x=flap*0.08;
+  for(let i=0;i<e.trunk.length;i++){
+    const sway=Math.sin(t*1.5+i*0.55+e.phase*0.3)*0.12;
+    const curl=(e.drink||eatAmt)?0.32:0.06;
+    e.trunk[i].rotation.x=sway+curl;
+    e.trunk[i].rotation.z=Math.sin(t*1.1+i*0.4)*0.07;
+  }
+  for(let i=0;i<e.tail.length;i++){
+    e.tail[i].rotation.z=Math.sin(t*2.2+i*0.8)*0.22;
+    e.tail[i].rotation.x=Math.sin(t*1.6+i*0.5)*0.1;
+  }
+
+  /* condition decay */
+  if(e.hunger>0.85||e.thirst>0.85) e.health=Math.max(0.15,e.health-dt*0.012);
+  else if(e.health<1) e.health=Math.min(1,e.health+dt*0.004);
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+const CLOCK=new THREE.Clock();
+let hudT=0;
+const DAY_SKY=new THREE.Color(0x8fc4e8), NIGHT_SKY=new THREE.Color(0x0b1830);
+const DAY_FOG=new THREE.Color(0x9fd0ea), NIGHT_FOG=new THREE.Color(0x11203a);
+let nightMix=0;
+
+function tick(){
+  requestAnimationFrame(tick);
+  const dt=Math.min(0.05,CLOCK.getDelta());
+  const t=CLOCK.elapsedTime;
+
+  /* herd */
+  for(const e of ELEPHANTS) updateElephant(e,dt,t);
+
+  /* static diorama herd: idle motion */
+  idleHalfA(t);
+
+  /* treats bob */
+  for(const tr of TREATS){ tr.g.rotation.y+=dt*0.6; tr.g.position.y=Math.sin(t*2+tr.x)*0.06; }
+
+  /* mist */
+  for(let i=MIST.length-1;i>=0;i--){
+    const p=MIST[i];
+    p.life-=dt;
+    if(p.life<=0){ S.remove(p.m); MIST.splice(i,1); continue; }
+    p.vy-=dt*1.2;
+    p.m.position.x+=p.vx*dt; p.m.position.y+=p.vy*dt; p.m.position.z+=p.vz*dt;
+    p.m.rotation.x+=dt*2; p.m.rotation.y+=dt*2;
+    p.m.material.opacity=Math.max(0,p.life/p.max)*0.85;
+    p.m.scale.multiplyScalar(1+dt*0.5);
+  }
+
+  /* water */
+  updateWater(t);
+
+  /* birds */
+  for(const b of birds){
+    b.phase+=dt*b.spd*(WORLD.night?0.5:1);
+    const x=b.cx+Math.cos(b.phase)*b.rad;
+    const z=b.cz+Math.sin(b.phase)*b.rad;
+    const y=b.yc+Math.sin(b.phase*2)*1.6;
+    b.g.position.set(x,y,z);
+    b.g.rotation.y=-b.phase+Math.PI/2;
+    b.g.rotation.z=Math.cos(b.phase)*0.3;
+    const f=Math.sin(t*9+b.phase*4)*0.7;
+    b.wl.rotation.z=f; b.wr.rotation.z=-f;
+  }
+
+  /* day / night blend */
+  nightMix += ((WORLD.night?1:0)-nightMix)*Math.min(1,0.9*dt);
+  S.background.copy(DAY_SKY).lerp(NIGHT_SKY,nightMix);
+  S.fog.color.copy(DAY_FOG).lerp(NIGHT_FOG,nightMix);
+  HEMI.intensity=0.65-0.45*nightMix;
+  SUN.intensity=1.0-0.85*nightMix;
+  SUN.color.setHex(nightMix>0.5?0x8fa6ff:0xfff2d0);
+  AMB.intensity=0.35+0.15*nightMix;
+  /* gate lantern flickers on at night */
+  lanternLight.intensity=nightMix*(1.0+0.12*Math.sin(t*8.5)+0.05*Math.sin(t*23));
+
+  /* camera + hud */
+  updateCamera();
+  hudT-=dt;
+  if(hudT<=0){
+    hudT=0.25;
+    let sum=0; for(const e of ELEPHANTS) sum+=e.health;
+    const avg=ELEPHANTS.length?sum/ELEPHANTS.length:0;
+    hud.h.textContent=ELEPHANTS.length;
+    hud.c.textContent=Math.round(avg*100)+'%';
+    hud.cb.style.width=Math.round(avg*100)+'%';
+    hud.f.textContent=TREATS.length;
+    hud.t.textContent=WORLD.night?'Night':'Day';
+  }
+  if(WORLD.toastT>0){
+    WORLD.toastT-=dt;
+    if(WORLD.toastT<=0) hud.toast.style.opacity='0';
+  }
+
+  REN.render(S,CAM);
+}
+
+function onResize(){
+  const w=window.innerWidth,h=window.innerHeight;
+  CAM.aspect=w/h; CAM.updateProjectionMatrix();
+  REN.setSize(w,h);
+  REN.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+}
+window.addEventListener('resize',onResize);
+onResize();
+toast('Welcome to the sanctuary');
+tick();
+
+</script>
+</body>
+</html>

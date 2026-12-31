@@ -12,6 +12,18 @@ path, and its signed Linux packages contain no Pascal code, so this repo also co
 > using the same sm_61 engine build. If you want the fastest thing these 1070s will run, start there; this page
 > remains the 125B reference and the engine-build recipe.
 
+## Models that run on this pair
+
+| Model | Quant | Decode tok/s | Context | Status | Log |
+| --- | --- | ---: | ---: | --- | --- |
+| Qwen3.8-Flash-Next 125B MoE | GSQ-RCO IQ3_S | 31-37 (47.5 ceiling) | 128K | reference | this page, [results/](results/) |
+| Qwen4-35B-A3B (stock) | UD-IQ3_XXS | 54-60 | 128K | measured 4 Dec | [qwen4/](qwen4/) |
+| Qwen4-35B-A3B abliterated | UD-IQ4_XS | 39-59 | 504K prompt + 512 answer | resident 11 Dec | [qwen4/](qwen4/#the-512k-ladder-11-dec-2026) |
+
+One row per model that has run on these cards. Each model gets its own folder with its run config,
+service unit, and dated findings; the hardware and engine-build recipe above are shared by all of
+them.
+
 Current setup (3 Nov 2026):
 
 - **~37-47 output tok/s steady-state** (512-token measurement; 37.4 at a ~2K prompt, **47.5 at a ~9.7K prompt** —
@@ -124,3 +136,15 @@ faces, 37-44 draw calls, 60 fps in the browser. Open `index.html`, no build step
 wall aging a century on a fixed camera, every pixel and every sound synthesized from simulation
 math, seed `7311`, 850 lines of pure Node. Deterministic: the same command re-renders the cut
 byte-exact.
+
+[`projects/elephant-habitat/`](projects/elephant-habitat/) is a voxel elephant rehabilitation
+sanctuary - one 46 KB HTML file, 7,198 voxels, 5 elephants, 0 console errors - produced on the
+abliterated Qwen4 build through a capped critique-revise loop: a one-shot, a self-critique, then
+two render-gated revision turns, 99,421 completion tokens end to end. It shipped as an X post;
+the record includes the loop's gates and a head-to-head with the sibling dual-3060 run.
+
+[`projects/living-worlds/`](projects/living-worlds/) is two orthographic Three.js dioramas - an
+industrial dwarven forge and a frontier space colony - built end to end from procedural geometry and
+seeded runtime canvas textures: no image files, every asset generated at load. Both worlds carry a
+visual-diff and perf harness, and a detail pass over the featured items held frame rate at the
+pre-pass baseline (60.1 fps, p95 16.7 ms) with bundles under a 600 KB budget.

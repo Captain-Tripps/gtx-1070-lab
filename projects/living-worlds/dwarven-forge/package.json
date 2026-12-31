@@ -1,0 +1,20 @@
+{
+  "name": "dwarven-forge",
+  "version": "1.0.0",
+  "description": "Industrial dwarven forge diorama - living world showcase",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:visual": "node test/visual.test.js"
+  },
+  "dependencies": {
+    "playwright": "^1.66.1",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}

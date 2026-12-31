@@ -142,3 +142,9 @@ sanctuary - one 46 KB HTML file, 7,198 voxels, 5 elephants, 0 console errors - p
 abliterated Qwen4 build through a capped critique-revise loop: a one-shot, a self-critique, then
 two render-gated revision turns, 99,421 completion tokens end to end. It shipped as an X post;
 the record includes the loop's gates and a head-to-head with the sibling dual-3060 run.
+
+[`projects/living-worlds/`](projects/living-worlds/) is two orthographic Three.js dioramas - an
+industrial dwarven forge and a frontier space colony - built end to end from procedural geometry and
+seeded runtime canvas textures: no image files, every asset generated at load. Both worlds carry a
+visual-diff and perf harness, and a detail pass over the featured items held frame rate at the
+pre-pass baseline (60.1 fps, p95 16.7 ms) with bundles under a 600 KB budget.

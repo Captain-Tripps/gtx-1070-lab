@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-30
+
+- **Added a sample project: `projects/living-worlds/`.** Two orthographic Three.js dioramas - an
+  industrial dwarven forge and a frontier space colony - built end to end from procedural geometry and
+  seeded runtime canvas textures: no image files, every asset generated at load. The compound rebuilds
+  cover the forge's anvil, workstations and weapon racks and the colony's spacecraft, habitats and
+  solar farm; both worlds carry a visual-diff and perf harness. A detail pass over the featured items
+  held frame rate at 100.0% of the pre-pass baseline (60.1 fps, p95 16.7 ms), with unit tests 29/29
+  and 19/19 and the largest JS chunk under a 600 KB budget (533.4 KB / 501.2 KB).
+
 ## 2026-12-14
 
 - **Added an applied exercise: `projects/elephant-habitat/`.** A self-contained Three.js voxel

@@ -106,6 +106,50 @@ async function hullLuminanceSection(page, check) {
     `albedo ${(report.albedo ?? 0).toFixed(2)} (col ${(report.colLum ?? 0).toFixed(2)} x map ${(report.mapMean ?? 0).toFixed(2)})`);
 }
 
+// Review #3 gate: solar panels must stay readable after texturing -
+// effective albedo (color x map mean) above a navy-appropriate floor,
+// plus an emissive tint so they never sink below the flat 0x1a1a3a look.
+async function solarSection(page, check) {
+  const report = await evalWithRetry(page, () => {
+    const { scene } = window.__threeApp;
+    const panels = [];
+    scene.traverse((o) => {
+      if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' &&
+          o.material && o.material.color.getHex() === 0x1a1a3a) panels.push(o);
+    });
+    if (!panels.length) return { found: false };
+    // sRGB-space luminance from the hex (Color.r/g/b are linear, which would
+    // collapse the dark navy tint to ~0.013 and misjudge readability).
+    const lumHex = (hex) => {
+      const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    };
+    const mapMean = (mat) => {
+      const img = mat.map.image;
+      const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 16) {
+        sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        n++;
+      }
+      return sum / n;
+    };
+    let minAlbedo = Infinity, minEmissiveHex = Infinity;
+    for (const p of panels) {
+      minAlbedo = Math.min(minAlbedo, lumHex(p.material.color.getHex()) * mapMean(p.material));
+      minEmissiveHex = Math.min(minEmissiveHex, p.material.emissive.getHex());
+    }
+    return { found: true, count: panels.length, minAlbedo, minEmissiveHex };
+  });
+  check('solar panels found', report.found, `${report.count ?? 0} panels`);
+  check('solar effective albedo >= 0.055 (navy floor)',
+    report.found && report.minAlbedo >= 0.055,
+    `min albedo ${(report.minAlbedo ?? 0).toFixed(3)} over ${report.count ?? 0} panels`);
+  check('solar panels carry an emissive tint',
+    report.found && report.minEmissiveHex > 0,
+    `min emissive 0x${(report.minEmissiveHex ?? 0).toString(16)}`);
+}
+
 // Every QA view renders non-empty and its capture file is written.
 async function viewsSection(page, check) {
   const views = [
@@ -183,6 +227,7 @@ async function main() {
   await texturesSection(page, check);
   await environmentSection(page, check);
   await hullLuminanceSection(page, check);
+  await solarSection(page, check);
   await viewsSection(page, check);
   await spacecraftDiffSection(page, check);
   await habitatDiffSection(page, check);

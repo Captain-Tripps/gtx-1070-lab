@@ -134,3 +134,36 @@ test('every solar-tinted box (farm + rover panels) carries a map', () => {
     assert.ok(p.material.map, `solar panel at ${p.position.toArray()} has no map`);
   }
 });
+
+test('update() targets (solar panels, mining lights) are cached at build time', () => {
+  const s = build();
+  // The cache must equal a fresh traverse with the same criteria.
+  const freshSolar = [];
+  const freshLights = [];
+  s.group.traverse((o) => {
+    if (o.geometry && o.geometry.type === 'BoxGeometry' &&
+        o.material && o.material.color.getHex() === 0x1a1a3a) freshSolar.push(o);
+    if (o.material && o.material.emissive &&
+        o.material.color.getHex() === 0xff6b35) freshLights.push(o);
+  });
+  assert.ok(Array.isArray(s.solarPanels), 'no solarPanels cache');
+  assert.ok(Array.isArray(s.miningLights), 'no miningLights cache');
+  assert.deepStrictEqual(s.solarPanels, freshSolar);
+  assert.deepStrictEqual(s.miningLights, freshLights);
+  assert.ok(s.solarPanels.length >= 6, `only ${s.solarPanels.length} solar panels cached`);
+});
+
+test('update() drives the cached solar panels and mining lights', () => {
+  const s = build();
+  assert.ok(s.solarPanels.length >= 1 && s.miningLights.length >= 1, 'cache empty');
+  const panel = s.solarPanels[0];
+  const light = s.miningLights[0];
+  const panelBefore = panel.rotation.x;
+  s.update(1.0);
+  // Solar tracking at t=1.0, index 0: PI/6 + sin(0.2) * 0.1.
+  assert.notStrictEqual(panel.rotation.x, panelBefore, 'panel did not track');
+  assert.ok(Math.abs(panel.rotation.x - (Math.PI / 6 + Math.sin(0.2) * 0.1)) < 1e-9,
+    `panel tilt ${panel.rotation.x} != expected formula`);
+  // Mining blink at t=1.0: sin(4) < 0 -> 0.5.
+  assert.strictEqual(light.material.emissiveIntensity, 0.5, 'mining light did not blink');
+});

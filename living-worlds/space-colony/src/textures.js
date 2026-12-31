@@ -184,14 +184,14 @@ function stone(ctx, rand, size) {
 // Solar cells: dark navy base (bright enough that map*tint keeps the colony's
 // 0x1a1a3a panels readable), per-cell value jitter, lighter busbar lines.
 function solar(ctx, rand, size) {
-  fill(ctx, size, [104, 112, 176]);
+  fill(ctx, size, [150, 158, 222]);
   const cell = 32;
   for (let x = 0; x < size; x += cell) {
     for (let y = 0; y < size; y += cell) {
       const v = 0.82 + rand() * 0.36;
-      const r = Math.round(96 * v);
-      const g = Math.round(104 * v);
-      const b = Math.round(170 * v);
+      const r = Math.round(138 * v);
+      const g = Math.round(146 * v);
+      const b = Math.round(212 * v);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
       ctx.fillStyle = 'rgba(20,22,40,0.9)';

@@ -32,6 +32,7 @@ export class Characters {
       const astronaut = this.createAstronaut(config);
       astronaut.userData.index = index;
       astronaut.userData.task = config.task;
+      astronaut.userData.path = config.path;
       astronaut.userData.pathIndex = 0;
       
       this.astronauts.push(astronaut);
@@ -146,6 +147,7 @@ export class Characters {
       const robot = this.createRobot(config);
       robot.userData.index = index;
       robot.userData.task = config.task;
+      robot.userData.path = config.path;
       robot.userData.pathIndex = 0;
       
       this.robots.push(robot);

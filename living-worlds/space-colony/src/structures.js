@@ -21,7 +21,22 @@ export class Structures {
     this.buildCommunicationArray();
     this.buildCargoContainers();
     this.buildRovers();
-    
+
+    // Cache the update() targets once instead of traversing every frame.
+    // The match conditions are exactly the ones update() below uses.
+    this.solarPanels = [];
+    this.miningLights = [];
+    this.group.traverse((child) => {
+      if (child.geometry && child.geometry.type === 'BoxGeometry' &&
+          child.material && child.material.color.getHex() === 0x1a1a3a) {
+        this.solarPanels.push(child);
+      }
+      if (child.material && child.material.emissive &&
+          child.material.color.getHex() === 0xff6b35) {
+        this.miningLights.push(child);
+      }
+    });
+
     scene.add(this.group);
   }
 
@@ -370,6 +385,8 @@ export class Structures {
       const panelGeometry = new THREE.BoxGeometry(6, 0.2, 4);
       const panelMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x1a1a3a,
+        emissive: 0x1a1a3a,
+        emissiveIntensity: 0.35,
         roughness: 0.3,
         metalness: 0.9
       }), this.textures.solar, 3, 2);
@@ -676,6 +693,8 @@ export class Structures {
       const panelGeometry = new THREE.BoxGeometry(2.5, 0.1, 1.8);
       const panelMaterial = this.textured(new THREE.MeshStandardMaterial({
         color: 0x1a1a3a,
+        emissive: 0x1a1a3a,
+        emissiveIntensity: 0.35,
         roughness: 0.3,
         metalness: 0.9
       }), this.textures.solar, 2, 1);
@@ -717,28 +736,18 @@ export class Structures {
   }
 
   update(time) {
-    // Animate solar panel tracking (subtle rotation toward sun)
-    const solarPanels = [];
-    this.group.traverse(child => {
-      if (child.geometry && child.geometry.type === 'BoxGeometry' && 
-          child.material && child.material.color.getHex() === 0x1a1a3a) {
-        solarPanels.push(child);
-      }
-    });
-
-    solarPanels.forEach((panel, index) => {
+    // Animate solar panel tracking (subtle rotation toward sun).
+    // Targets cached at build time (see constructor).
+    this.solarPanels.forEach((panel, index) => {
       // Slow tracking motion
       const trackAngle = Math.sin(time * 0.2 + index * 0.5) * 0.1;
       panel.rotation.x = Math.PI / 6 + trackAngle;
     });
 
     // Animate mining warning lights (blinking)
-    this.group.traverse(child => {
-      if (child.material && child.material.emissive && 
-          child.material.color.getHex() === 0xff6b35) {
-        const blink = Math.sin(time * 4) > 0 ? 2 : 0.5;
-        child.material.emissiveIntensity = blink;
-      }
+    const blink = Math.sin(time * 4) > 0 ? 2 : 0.5;
+    this.miningLights.forEach((child) => {
+      child.material.emissiveIntensity = blink;
     });
   }
 }

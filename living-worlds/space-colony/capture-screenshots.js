@@ -5,8 +5,14 @@ const screenshots = [
   { name: 'default-view', position: [70, 50, 70], target: [0, 10, 0] },
   { name: 'landing-close', position: [20, 15, 20], target: [0, 8, 0] },
   { name: 'overhead', position: [0, 90, 0.1], target: [0, 0, 0] },
-  { name: 'habitat-level', position: [35, 6, 35], target: [-20, 4, -20] }
+  { name: 'habitat-level', position: [35, 6, 35], target: [-20, 4, -20] },
+  { name: 'spacecraft-close', position: [14, 8, 14], target: [0, 5, 0], zoom: 6 },
+  { name: 'habitat-close', position: [28, 5, 28], target: [-20, 3, -20], zoom: 6 }
 ];
+
+// Optional --tag SUFFIX argument suffixes output filenames (e.g. -before / -after)
+const tagIdx = process.argv.indexOf('--tag');
+const tagSuffix = tagIdx !== -1 && process.argv[tagIdx + 1] ? `-${process.argv[tagIdx + 1]}` : '';
 
 async function captureScreenshots() {
   const browser = await chromium.launch({ headless: true });
@@ -22,9 +28,13 @@ async function captureScreenshots() {
     console.log(`Capturing ${shot.name}...`);
     
     // Set camera position via JavaScript
-    await page.evaluate(({ position, target }) => {
+    await page.evaluate(({ position, target, zoom }) => {
       if (window.__threeApp) {
         const { camera, controls } = window.__threeApp;
+        
+        // Apply per-shot zoom (orthographic cameras support camera.zoom)
+        camera.zoom = zoom ?? 1;
+        camera.updateProjectionMatrix();
         
         const startPos = camera.position.clone();
         const startTarget = controls.target.clone();
@@ -63,7 +73,7 @@ async function captureScreenshots() {
     await page.waitForTimeout(2000);
     
     await page.screenshot({ 
-      path: `../screenshots/space-colony/${shot.name}.png`,
+      path: `../screenshots/space-colony/${shot.name}${tagSuffix}.png`,
       fullPage: false 
     });
   }

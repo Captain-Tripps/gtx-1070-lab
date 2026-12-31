@@ -5,6 +5,7 @@ import { Structures } from './structures.js';
 import { Spacecraft } from './spacecraft.js';
 import { Characters } from './characters.js';
 import { Effects } from './effects.js';
+import { makeEnvironmentTexture } from './textures.js';
 
 // ============================================================
 // ARES STATION - Frontier Space Colony
@@ -31,7 +32,7 @@ init();
 animate();
 
 // Expose for screenshot capture
-window.__threeApp = { camera, controls };
+window.__threeApp = { camera, controls, renderer, scene };
 
 function init() {
   // Scene setup
@@ -65,6 +66,12 @@ function init() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
   document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+  // Environment reflections so colony metals read as metal (detail pass B1).
+  // One-time PMREM bake of the space-gradient equirect; cheap at runtime.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(makeEnvironmentTexture()).texture;
+  pmrem.dispose();
 
   // Controls
   controls = new OrbitControls(camera, renderer.domElement);

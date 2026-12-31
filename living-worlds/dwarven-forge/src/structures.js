@@ -61,12 +61,12 @@ export class Structures {
     // slightly proud of the body so the stain reads as scorching.
     const lowerShellGeometry = new THREE.CylinderGeometry(16.1, 17.7, 17, 8, 1, true);
     const lowerShellMaterial = new THREE.MeshStandardMaterial({
-      color: 0x322c26,
+      color: 0x6e5a44,
       roughness: 0.9,
       metalness: 0.4,
       side: THREE.DoubleSide
     });
-    applyDetailTexture(lowerShellMaterial, this.textures.heatStain, 4, 1);
+    applyDetailTexture(lowerShellMaterial, this.textures.heatStain, 2, 1);
     const lowerShell = new THREE.Mesh(lowerShellGeometry, lowerShellMaterial);
     lowerShell.name = 'furnace-lower-shell';
     lowerShell.position.y = 13.5;
@@ -141,7 +141,7 @@ export class Structures {
         roughness: 0.5,
         metalness: 0.8
       });
-      applyDetailTexture(bandMaterial, this.textures.rivetBand, 2, 1);
+      applyDetailTexture(bandMaterial, this.textures.rivetBand, 1, 1);
       const band = new THREE.Mesh(bandGeometry, bandMaterial);
       band.position.y = y;
       band.rotation.x = Math.PI / 2;

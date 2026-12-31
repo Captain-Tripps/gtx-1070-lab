@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createAnvil } from './anvil.js';
+import { createWorkstation } from './forgeprops.js';
 import { makeTextureSet } from './textures.js';
 import { lathe, roundedBox, seededRandom } from './detail.js';
 
@@ -207,32 +208,9 @@ export class Structures {
       const anvil = createAnvil(this.textures);
       stationGroup.add(anvil);
 
-      // Workbench
-      const benchGeometry = new THREE.BoxGeometry(8, 1, 4);
-      const woodMaterial = new THREE.MeshStandardMaterial({
-        color: 0x5a4030,
-        roughness: 0.9,
-        metalness: 0.1
-      });
-      const bench = new THREE.Mesh(benchGeometry, woodMaterial);
-      bench.position.set(0, 0.5, -4);
-      bench.castShadow = true;
-      bench.receiveShadow = true;
+      // Workbench with shaped tools (compound build - rollout detail pass)
+      const bench = createWorkstation(this.textures);
       stationGroup.add(bench);
-
-      // Tools on bench
-      for (let i = 0; i < 3; i++) {
-        const toolGeometry = new THREE.CylinderGeometry(0.1, 0.1, 2, 8);
-        const toolMaterial = new THREE.MeshStandardMaterial({
-          color: 0x4a4a4a,
-          roughness: 0.6,
-          metalness: 0.8
-        });
-        const tool = new THREE.Mesh(toolGeometry, toolMaterial);
-        tool.position.set(-2 + i * 2, 1.5, -4);
-        tool.rotation.z = Math.PI / 6;
-        stationGroup.add(tool);
-      }
 
       stationGroup.position.set(pos[0], pos[1], pos[2]);
       stationGroup.rotation.y = Math.atan2(-pos[0], -pos[2]);

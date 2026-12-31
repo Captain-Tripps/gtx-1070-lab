@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { roundedBox, extrudeProfile } from './detail.js';
+
+// ============================================================
+// FORGE PROPS MODULE - compound builds for the rollout detail pass
+// Local origin = station origin; the bench occupies the same
+// footprint the old box bench had: 8 x ~1 x 4 centered at (0, ~0.5, -4).
+// Every constructor takes an optional texture set and falls back to the
+// pre-detail-pass palette when maps are absent (anvil.js pattern).
+// ============================================================
+
+function woodMaterial(textures, tint = 0x5a4030) {
+  const tw = textures && textures.wood;
+  if (tw && tw.map) {
+    return new THREE.MeshStandardMaterial({
+      map: tw.map,
+      roughnessMap: tw.roughnessMap ?? null,
+      color: tint,
+      roughness: 0.9,
+      metalness: 0.1
+    });
+  }
+  return new THREE.MeshStandardMaterial({ color: tint, roughness: 0.9, metalness: 0.1 });
+}
+
+function steelMaterial(textures) {
+  const tw = textures && textures.weatheredMetal;
+  if (tw && tw.map) {
+    return new THREE.MeshStandardMaterial({
+      map: tw.map,
+      roughnessMap: tw.roughnessMap ?? null,
+      color: 0x4a4a4a,
+      roughness: 0.6,
+      metalness: 0.7
+    });
+  }
+  return new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.6, metalness: 0.8 });
+}
+
+function mesh(geo, mat, name) {
+  const m = new THREE.Mesh(geo, mat);
+  m.name = name;
+  m.castShadow = true;
+  return m;
+}
+
+// Slim tapered tool arm (tongs), extruded in the XY plane, base at y=0.
+const TONG_ARM_PROFILE = [
+  [-0.05, 0.0],
+  [0.05, 0.0],
+  [0.035, 1.15],
+  [-0.035, 1.15]
+];
+
+// Chisel: wide at the socket, tapering to a narrow blade tip.
+const CHISEL_PROFILE = [
+  [-0.09, 0.0],
+  [0.09, 0.0],
+  [0.05, 0.9],
+  [0.02, 1.05],
+  [-0.02, 1.05],
+  [-0.05, 0.9]
+];
+
+export function createWorkstation(textures = {}) {
+  const group = new THREE.Group();
+  group.name = 'workstation';
+
+  const wood = woodMaterial(textures);
+  const steel = steelMaterial(textures);
+  const handleWood = woodMaterial(textures, 0x4a3020);
+
+  // Bench top: chamfered slab, surface at y=1.0 (matches the old bench).
+  const top = mesh(roundedBox(8, 0.3, 4, 0.06), wood, 'workstation-top');
+  top.position.set(0, 0.85, -4);
+  top.receiveShadow = true;
+  group.add(top);
+
+  // Four chamfered legs.
+  const legPositions = [
+    [-3.5, -5.5], [3.5, -5.5], [-3.5, -2.5], [3.5, -2.5]
+  ];
+  legPositions.forEach(([x, z], i) => {
+    const leg = mesh(roundedBox(0.45, 0.7, 0.45), wood, `workstation-leg-${i}`);
+    leg.position.set(x, 0.35, z);
+    group.add(leg);
+  });
+
+  // Cross brace between the legs.
+  const brace = mesh(roundedBox(6.6, 0.25, 0.25), wood, 'workstation-brace');
+  brace.position.set(0, 0.3, -4);
+  group.add(brace);
+
+  // Small tool rack along the back edge of the bench top.
+  const rack = mesh(roundedBox(3.2, 0.18, 0.5), wood, 'workstation-rack');
+  rack.position.set(0, 1.09, -5.3);
+  group.add(rack);
+
+  // Tongs resting against the rack: pivot rivet + two splayed arms.
+  const pivot = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 8), steel, 'workstation-tongs-pivot');
+  pivot.position.set(-1, 1.3, -5.3);
+  pivot.rotation.x = Math.PI / 2;
+  group.add(pivot);
+  const armGeo = extrudeProfile(TONG_ARM_PROFILE, 0.07, 0.02);
+  [-1, 1].forEach((side, i) => {
+    const arm = mesh(armGeo, steel, `workstation-tongs-arm-${i}`);
+    arm.position.set(-1 + side * 0.06, 1.3, -5.3);
+    arm.rotation.z = -side * 0.1;
+    group.add(arm);
+  });
+
+  // Hammer leaning on the rack: tilted handle + chamfered head at its top.
+  const handle = mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 8), handleWood, 'workstation-hammer-handle');
+  handle.position.set(0.2, 1.6, -5.25);
+  handle.rotation.z = 0.45;
+  group.add(handle);
+  const head = mesh(roundedBox(0.55, 0.35, 0.35, 0.05), steel, 'workstation-hammer-head');
+  head.position.set(0.55, 2.32, -5.25);
+  head.rotation.z = 0.45;
+  group.add(head);
+
+  // Chisel leaning beside the hammer.
+  const chisel = mesh(extrudeProfile(CHISEL_PROFILE, 0.1, 0.02), steel, 'workstation-chisel');
+  chisel.position.set(1.0, 1.0, -5.25);
+  chisel.rotation.z = -0.2;
+  group.add(chisel);
+
+  return group;
+}

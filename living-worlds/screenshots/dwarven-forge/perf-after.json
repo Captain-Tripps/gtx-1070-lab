@@ -1,0 +1,6 @@
+{
+  "fps": 60,
+  "p95FrameMs": 16.8,
+  "sampleSeconds": 10,
+  "frames": 600
+}
